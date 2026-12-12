@@ -1,0 +1,6 @@
+.venv/
+.env
+configs/*.json
+apps/*.json
+runs/**
+!runs/.gitkeep

@@ -1,0 +1,3916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+(function () {
+  var saved = localStorage.getItem("cadra-theme");
+  if (saved === "light" || saved === "dark") {
+    document.documentElement.setAttribute("data-theme", saved);
+  }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness lab</title>
+<link rel="icon" href="/brand/mark.svg">
+<!-- Newsreader 600, Inter 400/500/600, JetBrains Mono 400/500 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:wght@600&amp;
+family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--c-rule);
+  }
+  .brand { display: inline-flex; align-items: center; height: 32px; }
+  [data-lockup] { height: 32px; width: auto; }
+  [data-lockup="invert"],
+  [data-lockup="small"] { display: none; }
+  html[data-theme="dark"] [data-lockup="wide"] { display: none; }
+  html[data-theme="dark"] [data-lockup="invert"] { display: inline; }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme]) [data-lockup="wide"] { display: none; }
+    html:not([data-theme]) [data-lockup="invert"] { display: inline; }
+  }
+  @media (max-width: 639px) {
+    [data-lockup="wide"],
+    [data-lockup="invert"] { display: none; }
+    [data-lockup="small"] { display: inline; }
+    html[data-theme="dark"] [data-lockup="wide"],
+    html[data-theme="dark"] [data-lockup="invert"] { display: none; }
+    html[data-theme="dark"] [data-lockup="small"] { display: inline; }
+  }
+  @media (prefers-color-scheme: dark) and (max-width: 639px) {
+    html:not([data-theme]) [data-lockup="wide"],
+    html:not([data-theme]) [data-lockup="invert"] { display: none; }
+    html:not([data-theme]) [data-lockup="small"] { display: inline; }
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 600;
+    font-size: 28px;
+    line-height: 1.2;
+    color: var(--c-ink);
+  }
+  .picker,
+  .theme {
+    display: grid;
+    gap: 6px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--c-ink-2);
+  }
+  /* The app sits with the title; the theme is pushed to the far end. */
+  .theme { margin-left: auto; }
+  .picker select { min-width: 220px; }
+  /* `.picker` sets display:grid, which beats [hidden]'s UA display:none --
+     same reason [id="view-run"][hidden] needs its own rule below. */
+  [id="app-picker"][hidden] { display: none; }
+  [id="open-appconfig"][hidden] { display: none; }
+  main {
+    display: grid;
+    grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px 20px 24px;
+    align-items: start;
+  }
+  .stage-column { display: grid; gap: 16px; }
+  /* The setup form is dead weight while a run is going, and the agent
+     graph and the screencast used to share one column -- so you saw one
+     or the other and scrolled for the rest. The left column now carries
+     whichever of the two you want; the screencast keeps the right. */
+  .left-column { display: grid; gap: 12px; align-content: start; }
+  /* The graph is a narrow column by nature, so it gets a narrow one and
+     the screencast gets everything else. Two columns, not three: a third
+     took its width out of the screencast, which is the whole point of the
+     screen. The reading matter goes BELOW the screencast and spends that
+     same full width sideways. */
+  [id="view-run"] {
+    grid-template-columns: minmax(300px, 344px) minmax(0, 1fr);
+  }
+  [id="view-run"][data-pane="agent"] {
+    grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  }
+  /* A track is a promise. Without this a child wider than its min-content
+     silently overhangs the next column instead of being made to fit. */
+  .left-column, .stage-column { min-width: 0; }
+  .left-column > * { min-width: 0; max-width: 100%; }
+  .run-views { display: flex; gap: 4px; }
+  .run-views button {
+    background: transparent;
+    border: 1px solid var(--c-rule);
+    color: var(--c-ink-2);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+  }
+  .run-views button[data-current="yes"] {
+    border-color: var(--c-instrument);
+    color: var(--c-instrument);
+  }
+  [id^="pane-"][hidden] { display: none; }
+  [id^="pane-"] {
+    background: var(--c-card);
+    border: 1px solid var(--c-rule);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  h2 {
+    margin: 0 0 12px;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--c-ink);
+  }
+  .pane-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .pane-head h2 { margin: 0; }
+  form { display: grid; gap: 12px; }
+  label {
+    display: grid;
+    gap: 6px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--c-ink-2);
+  }
+  input, textarea, select {
+    width: 100%;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    color: var(--c-ink);
+    background: var(--c-page);
+    border: 1px solid var(--c-rule);
+    border-radius: 6px;
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+  textarea { min-height: 96px; resize: vertical; }
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: 15px;
+    color: var(--c-ink);
+  }
+  .choice input { width: 18px; height: 18px; min-height: 0; padding: 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* ---- milestones, as rows rather than JSON ---- */
+  .milestones-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--c-ink-2);
+  }
+  [id="milestone-rows"] {
+    display: grid;
+    gap: 8px;
+    margin: 8px 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+  .step {
+    display: grid;
+    gap: 6px;
+    padding: 10px 12px 10px 30px;
+    position: relative;
+    border: 1px solid var(--c-rule);
+    border-radius: 6px;
+    background: var(--c-page);
+  }
+  .step::before {
+    counter-increment: step;
+    content: counter(step);
+    position: absolute;
+    left: 11px;
+    top: 13px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--c-ink-2);
+  }
+  .step input,
+  .step select,
+  .step textarea { min-height: 38px; font-size: 14px; }
+  .step textarea { min-height: 38px; }
+  /* Secondary to the outcome above it: the description is what must
+     end up true, this is only how to go about it. */
+  .step textarea.step-hint {
+    font-size: 13px;
+    color: var(--c-ink-2);
+  }
+  .step-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    color: var(--c-ink-2);
+  }
+  .step-row select { width: auto; flex: 1 1 150px; }
+  .step-lead { white-space: nowrap; }
+  .step-row .reload { display: flex; align-items: center; gap: 6px; }
+  .step-row .reload input { width: 16px; height: 16px; min-height: 0; }
+  .quiet,
+  .step-row button,
+  [id="draft"] {
+    background: transparent;
+    border: 1px solid var(--c-rule-strong);
+    color: var(--c-ink-2);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+  }
+  .quiet:hover,
+  .step-row button:hover,
+  [id="draft"]:hover { color: var(--c-ink); border-color: var(--c-instrument); }
+  [id="draft"]:disabled { opacity: 0.5; }
+  .step-row button { margin-left: auto; }
+  [id="advanced"] summary {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--c-ink-2);
+    padding: 6px 0;
+  }
+  [id="advanced"] summary:hover { color: var(--c-ink); }
+  [id="advanced"][open] { display: grid; gap: 12px; }
+  button,
+  label,
+  summary,
+  select,
+  .choice,
+  .choice input {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  [id="run-button"] {
+    background: var(--c-instrument);
+    color: var(--c-on-accent);
+    min-height: 44px;
+    border-radius: 6px;
+    border: 0;
+    padding: 0 18px;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  [id="run-button"]:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+  [id="save-config"]:hover:not(:disabled) {
+    border-color: var(--c-instrument);
+  }
+  [id="save-config"] {
+    background: transparent;
+    border: 1px solid var(--c-rule-strong);
+    color: var(--c-ink);
+    min-height: 44px;
+    border-radius: 6px;
+    padding: 0 18px;
+    font-family: var(--font-sans);
+    font-size: 15px;
+  }
+
+  /* ---- status word, shared by both panes ---- */
+  .status {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--c-ink-2);
+  }
+  .status[data-run="running"] { color: var(--c-instrument); }
+  .status[data-run="done"] { color: var(--c-success); }
+  .status[data-run="stopped"] { color: var(--c-danger); }
+  /* Every milestone MET, but one was true on arrival. Not a pass and
+     not a failure -- amber, so it cannot be skimmed as green. */
+  .status[data-run="weak"] { color: var(--c-warning); }
+  .cost {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-reading);
+  }
+  .cost:empty { display: none; }
+  [id="cost"] { margin: -4px 0 0; }
+  .detail-body {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 16px 24px;
+    align-items: start;
+  }
+  .detail-body > .rail { grid-column: 1 / -1; margin: 0; }
+  .detail-aside { display: grid; gap: 10px; align-content: start; }
+  @media (max-width: 1100px) {
+    .detail-body { grid-template-columns: minmax(0, 1fr); }
+  }
+  .run-id {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--c-ink-2);
+    user-select: all;
+  }
+  .run-id:empty { display: none; }
+  .hint:empty { display: none; }
+
+  [id="screencast"] {
+    display: block;
+    margin: 0 auto;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+    /* High enough that on a wide screen the WIDTH is what binds and the
+       capture fills the column edge to edge. The cap is only there so a
+       tall or narrow capture cannot push the run detail off the bottom. */
+    max-height: 78vh;
+    min-height: 240px;
+    background: var(--c-sunken);
+    border: 1px solid var(--c-rule);
+    border-radius: 6px;
+  }
+
+  /* ---- milestone rail ---- */
+  .rail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+  }
+  .rail:empty { display: none; }
+  [id="batch-rail"] {
+    background: var(--c-card);
+    border: 1px solid var(--c-rule);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  [id="batch-rail"][hidden] { display: none; }
+  [id="batch-rows"] { display: grid; gap: 6px; }
+  [data-batch-row] {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 7px 12px;
+    border: 1px solid var(--c-rule);
+    border-radius: 6px;
+    background: var(--c-page);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--c-ink-2);
+  }
+  [data-batch-row] b { font-weight: 500; color: var(--c-ink); }
+  [data-batch-row] i {
+    font-style: normal;
+    margin-left: auto;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  [data-batch-row][data-state="running"] {
+    border-color: var(--c-instrument);
+    box-shadow: inset 0 0 0 1px var(--c-instrument);
+  }
+  [data-batch-row][data-state="running"] i { color: var(--c-instrument); }
+  [data-batch-row][data-state="done"] i { color: var(--c-success); }
+  [data-batch-row][data-state="skipped"] i { color: var(--c-warning); }
+  .chip {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 7px 12px;
+    border: 1px solid var(--c-rule);
+    border-radius: 999px;
+    background: var(--c-page);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--c-ink-2);
+    max-width: 320px;
+  }
+  .chip b {
+    font-weight: 500;
+    color: var(--c-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The word carries the state, so it never depends on colour alone. */
+  .chip i {
+    font-style: normal;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .chip[data-state="active"] {
+    border-color: var(--c-instrument);
+    box-shadow: inset 0 0 0 1px var(--c-instrument);
+  }
+  .chip[data-state="active"] i { color: var(--c-instrument); }
+  .chip[data-state="met"] i { color: var(--c-success); }
+  .chip[data-state="unmet"] i { color: var(--c-danger); }
+  .chip[data-state="met"] b { color: var(--c-ink-2); }
+  /* A pass nobody earned. Warning, not success: the assertion was true
+     before the agent touched anything. */
+  .chip[data-state="unproven"] {
+    border-color: var(--c-warning);
+    box-shadow: inset 0 0 0 1px var(--c-warning);
+  }
+  .chip[data-state="unproven"] i { color: var(--c-warning); }
+
+  [id="plan"] { margin: 0 0 14px; }
+  [id="plan"][hidden] { display: none; }
+  [id="plan"] summary {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--c-ink-2);
+    padding: 4px 0;
+  }
+  [id="plan"] summary:hover { color: var(--c-ink); }
+  [id="plan"] pre {
+    margin: 6px 0 0;
+    padding: 10px 14px;
+    border-radius: 6px;
+    background: var(--c-sunken);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--c-ink);
+    white-space: pre-wrap;
+  }
+  .plan-overrides p {
+    margin: 6px 0 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--c-ink);
+  }
+
+  /* ---- the compiled graph, drawn the way LangGraph draws one ----
+     Names only. Solid edges are fixed, dashed edges are conditional, and
+     the right-going exits sit above the row while the loops sit below. */
+  .graph-wrap {
+    position: relative;
+    margin-bottom: 18px;
+    /* Room on the right for the forward skips to end, and on the left for
+       the two back edges to run. Vertical, so the padding moved with it. */
+    padding: 8px 46px 8px 34px;
+  }
+  [id="wires"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .wire {
+    fill: none;
+    stroke: var(--c-rule-strong);
+    stroke-width: 1.5;
+  }
+  .wire-head { fill: var(--c-rule-strong); stroke: none; }
+  /* LangGraph draws conditional edges dotted. So does this. */
+  .wire[data-conditional="yes"] { stroke-dasharray: 4 3; }
+  [data-edge][data-taken="yes"] .wire {
+    stroke: var(--c-instrument);
+    stroke-width: 2.5;
+  }
+  [data-edge][data-taken="yes"] .wire-head { fill: var(--c-instrument); }
+  [data-edge="replan-end"][data-taken="yes"] .wire,
+  [data-edge="observe-end"][data-taken="yes"] .wire {
+    stroke: var(--c-danger);
+  }
+  [data-edge="replan-end"][data-taken="yes"] .wire-head,
+  [data-edge="observe-end"][data-taken="yes"] .wire-head {
+    fill: var(--c-danger);
+  }
+  .graph {
+    position: relative;
+    display: flex;
+    /* Vertical. A column of nine nodes fits a narrow pane and reads in
+       reading order; across, it wrapped and the wires ran backwards. */
+    flex-direction: column;
+    align-items: flex-start;
+    /* Tall enough for an arrowhead to read between two nodes. */
+    gap: 22px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    z-index: 1;
+  }
+  .node {
+    padding: 9px 15px;
+    border: 1px solid var(--c-rule-strong);
+    border-radius: 6px;
+    background: var(--c-page);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--c-ink);
+    white-space: nowrap;
+  }
+  /* __start__ and __end__, the way LangGraph renders them. */
+  .node[data-terminal="yes"] {
+    border-radius: 999px;
+    border-style: dashed;
+    padding: 7px 14px;
+    font-size: 12px;
+    color: var(--c-ink-2);
+  }
+  [data-vendor] {
+    display: inline-block;
+    margin-left: 7px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-style: normal;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: var(--c-raised);
+    color: var(--c-ink-2);
+  }
+  .node[data-state="active"] [data-vendor],
+  .node[data-state="stopped"] [data-vendor] {
+    background: var(--c-on-accent);
+  }
+  [data-brief] {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 1px 5px;
+    border: 1px solid var(--c-rule);
+    border-radius: 3px;
+    font-family: var(--font-sans);
+    font-size: 9px;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--c-ink-2);
+  }
+  .node[data-state="active"] [data-brief],
+  .node[data-state="stopped"] [data-brief] {
+    border-color: currentColor;
+    color: inherit;
+  }
+  /* Sign-in runs before the graph is compiled. Same dashed treatment, so it
+     reads as outside the graph rather than as one of its nodes. */
+  .node[data-outside="yes"] {
+    border-radius: 999px;
+    border-style: dashed;
+  }
+  .node[data-state="done"] {
+    color: var(--c-ink-2);
+    border-color: var(--c-rule);
+  }
+  .node[data-state="active"] {
+    border-color: var(--c-instrument);
+    background: var(--c-instrument);
+    color: var(--c-on-accent);
+    box-shadow: 0 0 0 3px var(--c-raised);
+    animation: beat 1.6s ease-in-out infinite;
+  }
+  .node[data-state="stopped"] {
+    border-color: var(--c-danger);
+    background: var(--c-danger);
+    color: var(--c-on-accent);
+    box-shadow: 0 0 0 3px var(--c-raised);
+  }
+  @keyframes beat {
+    0%, 100% { box-shadow: 0 0 0 3px var(--c-raised); }
+    50% { box-shadow: 0 0 0 7px var(--c-raised); }
+  }
+  /* The run is over: the last node stays marked, but it stops breathing. */
+  .graph[data-live="no"] .node[data-state="active"] { animation: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .node[data-state="active"] { animation: none; }
+  }
+
+  /* ---- the current step, in words ---- */
+  [id="step-card"] {
+    padding: 14px 16px;
+    border: 1px solid var(--c-rule);
+    border-left: 3px solid var(--c-instrument);
+    border-radius: 6px;
+    background: var(--c-page);
+  }
+  [id="step-card"][data-tone="bad"] { border-left-color: var(--c-danger); }
+  [id="step-card"][data-tone="good"] { border-left-color: var(--c-success); }
+  [id="step-card"][data-tone="warn"] { border-left-color: var(--c-warning); }
+  .step-where {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--c-ink-2);
+  }
+  .step-says {
+    margin: 6px 0 0;
+    font-family: var(--font-sans);
+    font-size: 17px;
+    line-height: 1.45;
+    color: var(--c-ink);
+  }
+  .step-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    margin: 10px 0 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .step-facts div { display: flex; gap: 6px; }
+  .step-facts dt { color: var(--c-ink-2); }
+  .step-facts dd { margin: 0; color: var(--c-ink); }
+
+  /* ---- reference material, on demand ---- */
+  [id="history"] { margin-top: 14px; }
+  [id="history"] summary {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--c-ink-2);
+    padding: 6px 0;
+  }
+  [id="history"] summary:hover { color: var(--c-ink); }
+  [id="feed"] {
+    background: var(--c-sunken);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    margin: 8px 0 0;
+    max-height: 320px;
+    overflow: auto;
+    padding: 12px 16px 12px 36px;
+    border-radius: 6px;
+  }
+  [id="feed"] > li { padding: 2px 0; }
+  [id="feed"]::-webkit-scrollbar { width: 10px; }
+
+  .is-met { color: var(--c-success); }
+  .is-bad { color: var(--c-danger); }
+  .is-warn { color: var(--c-warning); }
+  .is-ink { color: var(--c-ink); }
+  :focus-visible {
+    outline: 2px solid var(--c-instrument);
+    outline-offset: 3px;
+  }
+  @media (max-width: 639px) {
+    main { grid-template-columns: 1fr; }
+    h1 { font-size: 22px; }
+  }
+  .views { display: flex; gap: 4px; }
+  .views button {
+    background: transparent;
+    border: 1px solid var(--c-rule);
+    color: var(--c-ink-2);
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+  }
+  .views button[data-current="yes"] {
+    border-color: var(--c-instrument);
+    color: var(--c-instrument);
+  }
+  [id="view-appconfig"] {
+    display: block;
+    padding: 16px 20px 24px;
+    max-width: 760px;
+  }
+  [id="view-appconfig"][hidden] { display: none; }
+  [id="pane-appconfig"] {
+    background: var(--c-card);
+    border: 1px solid var(--c-rule);
+    border-radius: 8px;
+    padding: 16px;
+    display: grid;
+    gap: 12px;
+  }
+  .hint {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--c-ink-2);
+    max-width: 62ch;
+    margin: -6px 0 0;
+  }
+  .defaults-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    padding-top: 10px;
+  }
+  .defaults-grid .tick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    align-self: end;
+  }
+  [id="view-testcases"] {
+    display: block;
+    padding: 16px 20px 24px;
+    max-width: 920px;
+  }
+  [id="view-testcases"][hidden] { display: none; }
+  [id="pane-testcases"] {
+    background: var(--c-card);
+    border: 1px solid var(--c-rule);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  /* .rail is a wrapping chip row. This list is one case per line. */
+  [id="testcase-rows"] {
+    display: grid;
+    gap: 8px;
+  }
+  [id="testcase-empty"] {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--c-ink-2);
+    max-width: 58ch;
+    margin: 8px 0 0;
+  }
+  [id="testcase-empty"][hidden] { display: none; }
+  [id="import-panel"] {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    margin: 0 0 12px;
+    border: 1px solid var(--c-rule);
+    border-radius: 6px;
+    background: var(--c-raised);
+  }
+  [id="import-panel"][hidden] { display: none; }
+  [id="import-json"] {
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  [data-testcase-row] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 11px 14px;
+    border: 1px solid var(--c-rule);
+    border-radius: 6px;
+    background: var(--c-page);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--c-ink-2);
+    cursor: pointer;
+  }
+  [data-testcase-row]:hover { border-color: var(--c-instrument); }
+  [data-testcase-row]:focus-visible {
+    outline: 2px solid var(--c-instrument);
+    outline-offset: 2px;
+  }
+  [data-testcase-row] b {
+    font-weight: 500;
+    color: var(--c-ink);
+    font-size: 14px;
+  }
+  [data-testcase-row] .row-tags {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  [data-testcase-row] .row-where { grid-column: 1; font-size: 12px; }
+  [data-testcase-row] .row-last {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: right;
+    font-size: 12px;
+  }
+  [data-testcase-row][data-last="pass"] .row-last { color: var(--c-success); }
+  [data-testcase-row][data-last="fail"] .row-last { color: var(--c-danger); }
+  [data-testcase-row][data-last="never"] .row-last { color: var(--c-ink-2); }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 4px 0 12px;
+  }
+  .chips button {
+    background: transparent;
+    border: 1px solid var(--c-rule);
+    border-radius: 999px;
+    color: var(--c-ink-2);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    padding: 4px 12px;
+    min-height: 28px;
+  }
+  .chips button:hover { border-color: var(--c-rule-strong); }
+  .chips button[data-current="yes"] {
+    border-color: var(--c-instrument);
+    color: var(--c-instrument);
+  }
+  .chips button:focus-visible {
+    outline: 2px solid var(--c-instrument);
+    outline-offset: 2px;
+  }
+  .chip-run {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--c-ink-2);
+  }
+  .chip-run[hidden] { display: none; }
+  [id="view-results"] {
+    display: grid;
+    grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px 20px 24px;
+    align-items: start;
+  }
+  /* `main` sets display:grid, which beats [hidden]'s UA display:none --
+     without these two rules both views render at once. */
+  [id="view-run"][hidden] { display: none; }
+  [id="view-results"][hidden] { display: none; }
+  [id="result-detail"][hidden] { display: none; }
+  [id="result-dropped-switches"] {
+    color: var(--c-warning);
+    border: 1px solid var(--c-warning);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+  }
+  [id="result-dropped-switches"][hidden] { display: none; }
+  [id="result-rows"] { display: grid; gap: 6px; }
+  .result-row {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 9px 12px;
+    border: 1px solid var(--c-rule);
+    border-radius: 6px;
+    background: var(--c-page);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--c-ink-2);
+    cursor: pointer;
+  }
+  .result-row:hover { border-color: var(--c-instrument); }
+  [data-result-row]:focus-visible {
+    outline: 2px solid var(--c-instrument);
+    outline-offset: 2px;
+  }
+  .result-row b { font-weight: 500; color: var(--c-ink); }
+  .result-row i { font-style: normal; margin-left: auto; }
+  [id="result-stills"] { display: flex; flex-wrap: wrap; gap: 8px; }
+  [id="result-stills"] img {
+    width: 210px;
+    border: 1px solid var(--c-rule);
+    border-radius: 4px;
+  }
+  /* Flex items are block boxes, so inner text was "jev" then "9".
+     Inline, the text node between them reads "jev 9". */
+  [id="result-totals"] div { display: block; }
+  [id="result-totals"] dt,
+  [id="result-totals"] dd { display: inline; }
+  @media (max-width: 639px) {
+    header { flex-wrap: wrap; }
+    [id="view-results"] { grid-template-columns: 1fr; }
+  }
+  [id="signin"] {
+    border: 1px solid var(--c-rule);
+    border-radius: 8px;
+    background: var(--c-card);
+    color: var(--c-ink);
+    padding: 20px;
+    min-width: 340px;
+    max-width: 440px;
+  }
+  [id="signin"]::backdrop { background: rgba(0, 0, 0, 0.5); }
+  [id="signin"] h2 {
+    font-family: var(--font-serif);
+    font-size: 18px;
+    margin: 0 0 6px;
+  }
+  [id="signin-form"] { display: grid; gap: 12px; }
+  [id="signin-fields"] { display: grid; gap: 10px; }
+  [data-actor-group] {
+    display: grid;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--c-rule);
+    border-radius: 6px;
+    background: var(--c-page);
+  }
+  [data-actor-group] > b {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--c-ink-2);
+  }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">
+    <img data-lockup="wide" src="/brand/lockup.svg" alt="" aria-hidden="true">
+    <img data-lockup="invert" src="/brand/lockup-invert.svg" alt="" aria-hidden="true">
+    <img data-lockup="small" src="/brand/mark-small.svg" alt="" aria-hidden="true">
+  </span>
+  <h1>Harness lab</h1>
+  <nav class="views">
+    <button data-view-button="testcases" data-current="yes"
+            type="button">Test cases</button>
+    <button data-view-button="results" type="button">Results</button>
+  </nav>
+  <label id="app-picker" class="picker">App
+    <select id="app-switch"></select>
+  </label>
+  <button id="open-appconfig" type="button" class="quiet">App config</button>
+  <label class="theme">Theme
+    <select id="theme-select">
+      <option value="system">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </label>
+</header>
+<main id="view-testcases" hidden>
+  <section id="pane-testcases">
+    <div class="pane-head">
+      <h2>Test cases</h2>
+      <span id="testcase-count" class="status"></span>
+      <button id="new-testcase" type="button" class="quiet">New test case</button>
+      <button id="open-import" type="button" class="quiet">Import JSON</button>
+    </div>
+    <div id="import-panel" hidden>
+      <p class="hint">
+        Upload one or more files, or paste below. A file may hold a whole
+        set &mdash; <code>{"testcases": [...]}</code> &mdash; so a suite is
+        one file, not one per case. Each needs a <code>name</code> and an
+        <code>app</code> that already exists here. An existing test case is
+        never replaced unless you tick the box.
+      </p>
+      <label class="tick">
+        Choose a file
+        <input id="import-file" type="file" accept=".json,application/json"
+               multiple>
+      </label>
+      <label class="sr-only" for="import-json">Test cases as JSON</label>
+      <textarea id="import-json" rows="10" spellcheck="false"></textarea>
+      <label class="tick">
+        <input id="import-replace" type="checkbox"> Replace ones that
+        already exist
+      </label>
+      <div class="actions">
+        <button id="do-import" type="button">Import</button>
+        <button id="cancel-import" type="button" class="quiet">Cancel</button>
+      </div>
+      <p id="import-said" class="hint"></p>
+    </div>
+    <div id="tag-chips" class="chips"></div>
+    <div id="chip-run" class="chip-run" hidden>
+      <span id="chip-run-says"></span>
+      <button id="run-chip" type="button">Run these</button>
+    </div>
+    <p id="testcase-empty" hidden>
+      No test cases for this app yet. Press New test case to write the first:
+      a goal, where it starts, and what must be true afterwards.
+    </p>
+    <ol id="testcase-rows" class="rail"></ol>
+  </section>
+</main>
+<main id="view-appconfig" hidden>
+  <section id="pane-appconfig">
+    <div class="pane-head">
+      <h2>App config</h2>
+      <span id="appconfig-status" class="status"></span>
+      <button id="save-app" type="button">Save app</button>
+    </div>
+    <p class="hint">
+      Everything true of the application under test. Its test cases inherit
+      all of it, and name only what they change.
+    </p>
+    <label>App name
+      <input id="app-name" name="app_name" type="text" autocomplete="off"
+             placeholder="aurora-dev">
+    </label>
+    <label>App URL
+      <input name="app_url" type="url" autocomplete="off" spellcheck="false">
+    </label>
+    <label>Login path
+      <input name="login_path" type="text" autocomplete="off"
+             spellcheck="false" placeholder="/login">
+    </label>
+    <label>Entrypoint
+      <input id="app-entrypoint" name="entrypoint" type="text"
+             autocomplete="off" spellcheck="false" placeholder="/home">
+    </label>
+    <p class="hint">
+      Where signing in lands you, and where a test case starts unless it
+      names its own path.
+    </p>
+    <label>Actors
+      <input id="app-actors" name="actors" type="text" autocomplete="off"
+             placeholder="user_a, user_b">
+    </label>
+    <label>Sign-in field label
+      <input id="app-identifier-label" name="identifier_label" type="text"
+             autocomplete="off" placeholder="Email">
+    </label>
+    <p class="hint">
+      What this app calls the non-secret sign-in field. The harness fills one
+      identifier and one password per actor; passwords are never stored.
+    </p>
+    <button id="forget-signin" type="button" class="quiet">Forget remembered sign-in</button>
+    <details id="app-notes">
+      <summary>UI notes</summary>
+      <label class="sr-only" for="app-ui-md">UI notes</label>
+      <textarea id="app-ui-md" name="ui_md" rows="10"
+                spellcheck="false"></textarea>
+    </details>
+    <details id="app-defaults">
+      <summary>Harness defaults</summary>
+      <div class="defaults-grid">
+        <label>Memory (k)
+          <input data-default="k" type="number" min="1"></label>
+        <label>Text trim
+          <input data-default="text_trim" type="number" min="100"></label>
+        <label>Max steps
+          <input data-default="max_steps" type="number" min="1"></label>
+        <label>Steps per milestone
+          <input data-default="per_milestone_steps" type="number" min="1">
+        </label>
+        <label>No-effect limit
+          <input data-default="no_effect_limit" type="number" min="0"></label>
+        <label>Gate steps
+          <input data-default="gate_steps" type="number" min="1"></label>
+        <label>Settle ms
+          <input data-default="settle_ms" type="number" min="0"></label>
+        <label class="tick">
+          <input data-default="headed" type="checkbox"> Headed
+        </label>
+      </div>
+    </details>
+  </section>
+</main>
+<main id="view-run">
+<div class="left-column">
+  <nav class="run-views">
+    <button data-run-pane="setup" data-current="yes" type="button"
+            >Test case</button>
+    <button data-run-pane="agent" type="button">Agent</button>
+  </nav>
+  <section id="pane-setup">
+    <div class="pane-head">
+      <button id="back-to-testcases" type="button" class="quiet"
+              >&larr; Test cases</button>
+      <h2 id="setup-title">Setup</h2>
+    </div>
+    <form>
+      <label>Tags
+        <input id="tags" name="tags" type="text" autocomplete="off"
+               placeholder="supply, overrides, AURORA-142">
+      </label>
+      <label>Goal
+        <textarea name="goal" rows="4"
+                  placeholder="Sign in, open Supply Protection, edit one
+recommendation's quantity, save it, then approve that row."></textarea>
+      </label>
+
+      <div class="milestones">
+        <div class="milestones-head">
+          <span>Milestones</span>
+          <button id="draft" type="button">Draft from goal</button>
+        </div>
+        <ol id="milestone-rows"></ol>
+        <button id="add-milestone" type="button" class="quiet">
+          Add a milestone
+        </button>
+      </div>
+
+      <details id="advanced">
+        <summary>Advanced</summary>
+        <label>Test data
+          <textarea id="test-data" name="test_data" rows="2"
+                    placeholder="Anything the values must be, in plain
+words. Left blank, the model picks them."></textarea>
+        </label>
+        <label>Start path
+          <input name="start_path" type="text" autocomplete="off"
+                 spellcheck="false" placeholder="/">
+        </label>
+        <label>Actor
+          <input id="actor" name="actor" type="text" autocomplete="off">
+        </label>
+        <label>Steps per milestone
+          <input id="per-milestone-steps" name="per_milestone_steps"
+                 type="number" value="8" min="1">
+        </label>
+        <label>Max steps
+          <input id="max-steps" name="max_steps" type="number"
+                 value="40" min="1">
+        </label>
+        <label>Give up after N no-effect actions
+          <input id="no-effect-limit" name="no_effect_limit" type="number"
+                 value="3" min="1">
+        </label>
+        <label>Gate steps
+          <input id="gate-steps" name="gate_steps" type="number"
+                 value="8" min="1">
+        </label>
+        <label>Settle budget (ms)
+          <input id="settle-ms" name="settle_ms" type="number"
+                 value="4000" min="100">
+        </label>
+        <label>Memory (K)
+          <input id="k" name="k" type="number" value="8" min="1">
+        </label>
+        <label>Text trim
+          <input id="text-trim" name="text_trim" type="number"
+                 value="6000" min="1">
+        </label>
+      </details>
+      <label>Scenario name
+        <input id="config-name" name="config-name" type="text" autocomplete="off">
+      </label>
+      <label class="choice">
+        <input name="headed" type="checkbox">
+        Headed
+      </label>
+      <div class="actions">
+        <button id="run-button" type="button">Run</button>
+        <button id="save-config" type="button">Save</button>
+      </div>
+    </form>
+  </section>
+  <section id="batch-rail" hidden>
+    <div class="pane-head">
+      <h2>Batch</h2>
+      <span id="batch-status" class="status">running</span>
+      <button id="stop-batch" type="button" class="quiet">Stop</button>
+    </div>
+    <ol id="batch-rows" class="rail"></ol>
+  </section>
+  <!-- The switcher starts on the form, so this starts folded away.
+       Without the attribute it would flash on screen between first
+       paint and the first showRunPane call. The graph is all that is
+       left in here: the milestones and the prose wrap badly in a
+       narrow column, and they now have one of their own. -->
+  <section id="pane-agent" hidden>
+    <div class="graph-wrap">
+    <svg id="wires" aria-hidden="true"></svg>
+    <ol id="graph" class="graph" aria-label="Agent graph">
+      <li class="node" data-stage="gate" data-state="idle" data-outside="yes"
+          title="logs the actor in, once, before the graph runs">sign in</li>
+      <li class="node" data-stage="start" data-terminal="yes">__start__</li>
+      <li class="node" data-stage="prepare" data-state="idle"
+          title="sets the page up for this milestone">prepare</li>
+      <li class="node" data-stage="observe" data-state="idle"
+          title="reads the DOM into a snapshot">observe</li>
+      <li class="node" data-stage="adjudicate" data-state="idle"
+          title="judges the milestone, then routes the loop">adjudicate<i
+          data-vendor="jev" title="calls Jev, for infer milestones only"
+          >jev</i><b data-brief
+          title="reads the brief's AVOID lines, so a mock surface cannot pass"
+          >brief</b></li>
+      <li class="node" data-stage="replan" data-state="idle"
+          title="rewrites a hint when the page disagrees with the plan"
+          >replan</li>
+      <li class="node" data-stage="decide" data-state="idle"
+          title="Jev picks one action from the snapshot">decide<i
+          data-vendor="jev" title="calls Jev every tick">jev</i><b data-brief
+          title="reads the whole route brief on every tick">brief</b></li>
+      <li class="node" data-stage="act" data-state="idle"
+          title="Playwright performs that one action">act<i
+          data-vendor="slm" title="calls the text model, only to write a value"
+          >slm</i></li>
+      <li class="node" data-stage="reduce" data-state="idle"
+          title="records what changed, then loops">reduce</li>
+      <li class="node" data-stage="end" data-terminal="yes">__end__</li>
+    </ol>
+    </div>
+  </section>
+</div>
+  <div class="stage-column">
+    <section id="pane-live">
+      <div class="pane-head">
+        <h2>Live</h2>
+        <span id="cast-status" class="status">idle</span>
+      </div>
+      <canvas id="screencast" width="1280" height="800"></canvas>
+    </section>
+    <section id="pane-detail">
+      <div class="pane-head">
+        <h2>Run</h2>
+        <span id="run-status" class="status">idle</span>
+        <!-- The trace and the per-tick stills live under runs/<id>/, and
+             finding them meant digging through mtimes. -->
+        <code id="run-id" class="run-id"></code>
+      </div>
+      <!-- What the run is spending, while it spends it. Its own line: four
+           counts of tabular mono do not fit beside a status. -->
+      <p id="cost" class="cost"></p>
+      <div class="detail-body">
+        <ol id="rail" class="rail" aria-label="Milestones"></ol>
+        <div id="step-card" aria-live="polite">
+          <span class="step-where">No run yet</span>
+          <p class="step-says">Fill in Setup and press Run.</p>
+          <dl class="step-facts"></dl>
+        </div>
+        <div class="detail-aside">
+          <!-- Written by the text model at run start from the goal and the
+               UI notes. Not the milestones: those are the rubric, this is
+               the how. -->
+          <details id="plan" hidden>
+            <summary>Route plan</summary><pre></pre>
+            <div class="plan-overrides"></div>
+          </details>
+          <details id="history">
+            <summary>History</summary>
+            <ol id="feed"></ol>
+          </details>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<main id="view-results" hidden>
+  <section id="pane-results">
+    <div class="pane-head">
+      <h2>Results</h2>
+      <span id="results-count" class="status"></span>
+    </div>
+    <ol id="result-rows" class="rail"></ol>
+  </section>
+  <section id="result-detail" hidden>
+    <div class="pane-head">
+      <h2 id="result-title">Run</h2>
+      <span id="result-stop" class="status"></span>
+      <code id="result-trace" class="run-id"></code>
+    </div>
+    <p id="result-dropped-switches" hidden></p>
+    <p id="result-ui-md" class="hint"></p>
+    <p id="result-gate" class="hint"></p>
+    <p id="result-menu" class="hint"></p>
+    <ol id="result-verdicts" class="rail"></ol>
+    <dl id="result-totals" class="step-facts"></dl>
+    <div id="result-stills"></div>
+  </section>
+</main>
+<script>
+(function () {
+  var theme = document.getElementById("theme-select");
+  var saved = localStorage.getItem("cadra-theme");
+  if (saved === "light" || saved === "dark" || saved === "system") {
+    theme.value = saved;
+  }
+  theme.addEventListener("change", function () {
+    var value = theme.value;
+    localStorage.setItem("cadra-theme", value);
+    if (value === "light" || value === "dark") {
+      document.documentElement.setAttribute("data-theme", value);
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+  });
+
+  var rows = Object.create(null);
+  var liveSource = null;
+  var liveSocket = null;
+  var castSeq = 0;
+  var milestones = [];
+  var seenCount = 0;
+  var weakCount = 0;
+  var OVERRIDES = {};
+  var DOUBTS = {};
+
+  function el(id) {
+    return document.getElementById(id);
+  }
+
+  function closeLive() {
+    if (liveSource) {
+      liveSource.close();
+      liveSource = null;
+    }
+    if (liveSocket) {
+      liveSocket.close();
+      liveSocket = null;
+    }
+  }
+
+  function setStatus(id, word, state) {
+    var box = el(id);
+    box.textContent = word;
+    box.setAttribute("data-run", state);
+  }
+
+  function resetCast() {
+    var canvas = el("screencast");
+    var ctx = canvas.getContext("2d");
+    // A run that dies in the gate never paints, and the pane used to keep
+    // showing the run before it -- which read as a frozen screencast.
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    castSeq += 1;
+    setStatus("cast-status", "waiting for the first frame", "running");
+  }
+
+  /* ---- the graph ---- */
+
+  var STAGES = [
+    "gate", "prepare", "observe", "adjudicate", "replan", "decide", "act",
+    "reduce"
+  ];
+
+  function node(stage) {
+    return document.querySelector('[data-stage="' + stage + '"]');
+  }
+
+  /* ---- the edges ----
+     The row order is a drawing convenience, not the graph: `reduce` and
+     `__end__` sit next to each other and are not connected. So every edge
+     is declared, never inferred from adjacency. Straight between
+     neighbours; over the row for the exits, which run right; under it for
+     the two edges that run back left. Conditional edges are dotted, the
+     way LangGraph draws them. */
+
+  var SVG = "http://www.w3.org/2000/svg";
+  var EDGES = [
+    {from: "gate", to: "start", dotted: true},
+    {from: "start", to: "prepare"},
+    {from: "prepare", to: "observe"},
+    {from: "observe", to: "adjudicate", dotted: true},
+    // Unconditional: replan is a pass-through, so every tick goes via it.
+    {from: "adjudicate", to: "replan"},
+    {from: "replan", to: "decide", dotted: true},
+    {from: "decide", to: "act"},
+    {from: "act", to: "reduce"},
+    {from: "observe", to: "end", dotted: true, over: 10, out: -7},
+    // The three edges that used to leave adjudicate now leave replan.
+    {from: "replan", to: "end", dotted: true, over: 26, out: 7},
+    {from: "replan", to: "prepare", dotted: true, under: 10, out: -7},
+    {from: "reduce", to: "observe", under: 24}
+  ];
+
+  function shape(name, attrs) {
+    var made = document.createElementNS(SVG, name);
+    Object.keys(attrs).forEach(function (key) {
+      made.setAttribute(key, attrs[key]);
+    });
+    return made;
+  }
+
+  function arrow(x, y, facing) {
+    var d = facing === "down"
+      ? "M" + x + " " + (y + 8) + " L" + (x - 5) + " " + y +
+        " L" + (x + 5) + " " + y + " Z"
+      : facing === "up"
+        ? "M" + x + " " + (y - 8) + " L" + (x - 5) + " " + y +
+          " L" + (x + 5) + " " + y + " Z"
+        : facing === "left"
+          ? "M" + (x - 8) + " " + y + " L" + x + " " + (y - 5) +
+            " L" + x + " " + (y + 5) + " Z"
+          : "M" + (x + 8) + " " + y + " L" + x + " " + (y - 5) +
+            " L" + x + " " + (y + 5) + " Z";
+    return shape("path", {"class": "wire-head", d: d});
+  }
+
+  function wire(spec, path, tip, facing) {
+    var group = shape("g", {
+      "data-edge": spec.from + "-" + spec.to, "data-taken": "no"
+    });
+    group.appendChild(shape("path", {
+      "class": "wire", d: path,
+      "data-conditional": spec.dotted ? "yes" : "no"
+    }));
+    group.appendChild(arrow(tip.x, tip.y, facing));
+    return group;
+  }
+
+  function span(stage, wrap) {
+    var box = node(stage).getBoundingClientRect();
+    var base = wrap.getBoundingClientRect();
+    return {
+      left: box.left - base.left,
+      right: box.right - base.left,
+      mid: box.left - base.left + box.width / 2,
+      middle: box.top - base.top + box.height / 2,
+      top: box.top - base.top,
+      bottom: box.bottom - base.top
+    };
+  }
+
+  function straight(spec, from, to) {
+    return wire(
+      spec,
+      // Off the left edge, not the centre: the nodes are left-aligned and
+      // differ in width, so centres would make every link a slant.
+      "M" + (from.left + 18) + " " + from.bottom +
+      " L" + (to.left + 18) + " " + (to.top - 10),
+      {x: to.left + 18, y: to.top - 10},
+      "down"
+    );
+  }
+
+  // A forward skip. Out of the right edge, down the right-hand gutter, back
+  // in at the target's right edge. spec.over is the lane's inset from the
+  // wrapper edge, so two skips can run side by side without either of them
+  // depending on how wide the nodes happen to be.
+  function over(spec, from, to, width) {
+    var x = width - spec.over;
+    var y = from.middle + (spec.out || 0);
+    return wire(
+      spec,
+      "M" + from.right + " " + y + " L" + x + " " + y +
+      " L" + x + " " + to.middle + " L" + (to.right + 10) + " " + to.middle,
+      {x: to.right + 10, y: to.middle},
+      "left"
+    );
+  }
+
+  // A loop back up, in the left-hand gutter, so it never crosses a forward
+  // edge. spec.under is the inset from the wrapper's left edge.
+  function under(spec, from, to) {
+    var x = spec.under;
+    var y = from.middle + (spec.out || 0);
+    return wire(
+      spec,
+      "M" + from.left + " " + y + " L" + x + " " + y +
+      " L" + x + " " + to.middle + " L" + (to.left - 10) + " " + to.middle,
+      {x: to.left - 10, y: to.middle},
+      "right"
+    );
+  }
+
+  var takenEdge = "";
+
+  function drawWires() {
+    var wrap = document.querySelector(".graph-wrap");
+    var wires = el("wires");
+    if (!wrap || !wires || !node("gate").getBoundingClientRect().width) return;
+    wires.textContent = "";
+    EDGES.forEach(function (spec) {
+      var from = span(spec.from, wrap);
+      var to = span(spec.to, wrap);
+      if (spec.over) {
+        wires.appendChild(over(spec, from, to, wrap.clientWidth));
+      } else if (spec.under) {
+        wires.appendChild(under(spec, from, to));
+      } else if (to.top >= from.bottom - 4) {
+        // Neighbours only while the target really is the next one down; if
+        // the column ever reflows this would draw an arrow running upwards.
+        wires.appendChild(straight(spec, from, to));
+      }
+    });
+    if (takenEdge) takeEdge(takenEdge);
+  }
+
+  var ROUTES = {
+    decide: "replan-decide",
+    prepare: "replan-prepare",
+    end: "replan-end"
+  };
+  var FORWARD_OF = {
+    gate: "gate-start",
+    prepare: "prepare-observe",
+    observe: "observe-adjudicate",
+    decide: "decide-act",
+    act: "act-reduce"
+  };
+
+  function takeEdge(id) {
+    var wires = el("wires");
+    takenEdge = id;
+    wires.querySelectorAll("[data-edge]").forEach(function (group) {
+      group.setAttribute("data-taken", group.dataset.edge === id ? "yes" : "no");
+    });
+  }
+
+  function clearGraph() {
+    STAGES.forEach(function (stage) {
+      node(stage).setAttribute("data-state", "idle");
+    });
+    takeEdge("");
+  }
+
+  function lightStage(stage, stopped) {
+    if (STAGES.indexOf(stage) < 0) return;
+    STAGES.forEach(function (name) {
+      var box = node(name);
+      var was = box.getAttribute("data-state");
+      if (name === stage) {
+        box.setAttribute("data-state", stopped ? "stopped" : "active");
+        return;
+      }
+      if (was === "active" || was === "stopped") {
+        box.setAttribute("data-state", "done");
+      }
+    });
+  }
+
+  /* ---- the milestone rail ---- */
+
+  function drawMilestoneRail() {
+    var rail = el("rail");
+    rail.textContent = "";
+    milestones.forEach(function (item, index) {
+      var chip = document.createElement("li");
+      chip.className = "chip";
+      chip.setAttribute("data-milestone", item.id);
+      chip.setAttribute("data-state", index === 0 ? "active" : "pending");
+      var name = document.createElement("b");
+      name.textContent = item.label;
+      var state = document.createElement("i");
+      state.textContent = index === 0 ? "now" : "waiting";
+      chip.appendChild(name);
+      chip.appendChild(state);
+      if (DOUBTS[index]) {
+        var flag = word("doubt");
+        flag.title = DOUBTS[index];
+        flag.setAttribute("data-doubt", "yes");
+        chip.appendChild(flag);
+      }
+      rail.appendChild(chip);
+    });
+  }
+
+  function milestoneState(id, state, word) {
+    var chip = document.querySelector('[data-milestone="' + id + '"]');
+    if (!chip) return;
+    chip.setAttribute("data-state", state);
+    chip.querySelector("i").textContent = word;
+  }
+
+  function advanceRail(id, verdict, weak) {
+    var index = -1;
+    milestones.forEach(function (item, at) {
+      if (item.id === id) index = at;
+    });
+    if (index < 0) return;
+    if (verdict === "MET") {
+      // A pass nobody earned must not look like a pass somebody did.
+      milestoneState(id, weak ? "unproven" : "met", weak ? "unproven" : "met");
+      if (weak) weakCount += 1;
+      var next = milestones[index + 1];
+      if (next) milestoneState(next.id, "active", "now");
+      return;
+    }
+    milestoneState(id, "active", verdict === "CANNOT_TELL" ? "unclear" : "now");
+  }
+
+  /* ---- the current step, in words ---- */
+
+  function trim(text, cap) {
+    var shown = String(text == null ? "" : text);
+    return shown.length > cap ? shown.slice(0, cap) + "…" : shown;
+  }
+
+  var GATE_WORDS = {
+    navigate: "Opening the login page",
+    fill: "Filling in the credentials",
+    submit: "Submitted the login, waiting for the app to answer",
+    escalate: "This login is not the usual shape — handing it to the agent",
+    agent: "Agent, signing in",
+    signed_in: "Signed in"
+  };
+
+  var EFFECT_WORDS = {
+    changed: "the page changed",
+    no_effect: "nothing changed",
+    navigated: "the page navigated",
+    rejected: "the app rejected it"
+  };
+
+  function saysGate(payload) {
+    var head = GATE_WORDS[payload.step] || "Signing in";
+    return payload.detail ? head + " — " + payload.detail : head;
+  }
+
+  function dwellText(place) {
+    // One copy. This string is rendered both in the step card and in the
+    // history row, and two copies of it drift the moment either is edited.
+    return place.since_move === 0
+      ? "just arrived"
+      : place.since_move + " ticks here";
+  }
+
+  function saysObserve(payload) {
+    var count = payload.action_count;
+    var said = typeof count === "number"
+      ? "Read the page — " + count + " controls to work with"
+      : "Read the page";
+    var place = payload.place;
+    if (!place || !place.now) return said;
+    // The loop could say whether anything changed and not where it was,
+    // so an agent standing on the right page kept trying to reach it.
+    var dwell = dwellText(place);
+    return said + " — at " + place.now.path + ", " + dwell;
+  }
+
+  function milestoneName(id) {
+    // Ids are m1, m2... now that rows generate them, so the id alone says
+    // nothing. The sentence the operator wrote is the readable name.
+    var said = "";
+    milestones.forEach(function (one) {
+      if (one.id === id) said = one.label;
+    });
+    return said ? '"' + said + '"' : (id || "the milestone");
+  }
+
+  function saysAdjudicate(payload) {
+    var name = milestoneName(payload.milestone);
+    if (payload.dropped) {
+      return "Not there yet on " + name + " — and " +
+        JSON.stringify(payload.dropped) + " has now done nothing twice, so " +
+        "it will not be offered again.";
+    }
+    if (payload.verdict === "MET" && payload.unproven) {
+      return "Milestone " + name + " reads MET — but nothing the agent did " +
+        "made it true, so it proves nothing. Check the assertion names an " +
+        "effect, not a button.";
+    }
+    if (payload.verdict === "MET") return "Milestone " + name + " is MET";
+    if (payload.verdict === "CANNOT_TELL") {
+      return "Cannot tell yet whether " + name + " is met";
+    }
+    return "Not there yet on " + name;
+  }
+
+  function saysDecide(payload) {
+    var op = payload.operation || "nothing";
+    if (op === "DONE") return "Jev says this milestone is finished";
+    if (op === "BLOCKED") return "Jev says it is blocked here";
+    if (!payload.target) return "Jev chose " + op;
+    return "Jev chose " + op + " on " + trim(payload.target, 60);
+  }
+
+  var WROTE = {
+    binding: "a sign-in field the harness recognised",
+    slm: "invented by the text model",
+    option: "picked from the options"
+  };
+
+  function saysAct(payload) {
+    var effect = EFFECT_WORDS[payload.effect] || payload.effect || "acted";
+    var key = payload.action_key ? trim(payload.action_key, 60) : "the target";
+    if (payload.value) {
+      // In an editing scenario the value IS what the milestone tests, so it
+      // belongs in the sentence, not buried in the payload strip.
+      return "Typed " + JSON.stringify(trim(payload.value, 60)) + " (" +
+        (WROTE[payload.source] || payload.source) + ") into " + key +
+        " — " + effect;
+    }
+    return "Acted on " + key + " — " + effect;
+  }
+
+  function saysReduce(payload) {
+    var effect = EFFECT_WORDS[payload.effect] || payload.effect || "recorded";
+    return "Recorded the result — " + effect;
+  }
+
+  function saysPrepare(payload) {
+    if (!payload.verb) return "Nothing to prepare for this milestone";
+    return "Preparing the page: " + payload.verb;
+  }
+
+  var STOP_WORDS = {
+    scenario_complete: "Every milestone was met",
+    unproven: "Every milestone was MET, but one was true on arrival",
+    navigator_stuck: "Gave up: it stopped making progress",
+    budget: "Gave up: out of steps",
+    unmet: "Gave up with a milestone still unmet",
+    credentials: "Could not sign in",
+    unrecoverable: "Hit something it cannot come back from",
+    unsupported_widget: "Hit a control the action library cannot drive"
+  };
+
+  function saysStop(payload) {
+    var head = STOP_WORDS[payload.stop_reason] ||
+      ("Stopped: " + payload.stop_reason);
+    return payload.cause ? head + " — " + payload.cause : head;
+  }
+
+  function saysReplan(payload) {
+    if (payload.skipped) {
+      return "Already re-planned this milestone, so this signal was noted "
+        + "and not acted on.";
+    }
+    if (payload.failed) {
+      return "The re-planner did not answer. The authored hints stand.";
+    }
+    var hints = payload.hints || [];
+    var head = hints.length
+      ? ("Re-wrote " + hints.length
+        + (hints.length === 1 ? " hint." : " hints."))
+      : "Checked the plan against the page; no hint needed changing.";
+    return payload.doubt ? (head + " " + payload.doubt) : head;
+  }
+
+  function says(event) {
+    var payload = event.payload || {};
+    if (event.node === "error") {
+      return "The run stopped: " + (payload.detail || payload.stop_reason);
+    }
+    if (payload.stop_reason) return saysStop(payload);
+    if (event.node === "gate") return saysGate(payload);
+    if (event.node === "prepare") return saysPrepare(payload);
+    if (event.node === "observe") return saysObserve(payload);
+    if (event.node === "adjudicate") return saysAdjudicate(payload);
+    if (event.node === "replan") return saysReplan(payload);
+    if (event.node === "decide") return saysDecide(payload);
+    if (event.node === "act") return saysAct(payload);
+    if (event.node === "reduce") return saysReduce(payload);
+    return String(event.node);
+  }
+
+  var FACT_KEYS = [
+    "url", "path", "since_move", "action_count", "verdict", "tier", "detail",
+    "operation",
+    "target", "confidence", "latency_ms", "effect", "rung", "reason",
+    "action_key", "value", "source", "working_memory", "dead_controls",
+    "screenshot", "unproven", "dropped", "route", "stop_reason", "cause",
+    "mode", "signal", "skipped", "failed", "doubt", "judged"
+  ];
+
+  function facts(payload) {
+    var list = el("step-card").querySelector(".step-facts");
+    list.textContent = "";
+    var shown = payload;
+    if (payload.place && payload.place.now) {
+      // Flattened, because the strip renders scalars and a nested object
+      // would print as [object Object].
+      shown = {};
+      Object.keys(payload).forEach(function (key) {
+        if (key !== "place") shown[key] = payload[key];
+      });
+      shown.path = payload.place.now.path;
+      shown.since_move = payload.place.since_move;
+    }
+    FACT_KEYS.forEach(function (key) {
+      var value = shown[key];
+      if (value == null || value === "") return;
+      var pair = document.createElement("div");
+      var term = document.createElement("dt");
+      term.textContent = key;
+      var said = document.createElement("dd");
+      said.textContent = trim(value, 90);
+      pair.appendChild(term);
+      pair.appendChild(said);
+      list.appendChild(pair);
+    });
+  }
+
+  function tone(event) {
+    var payload = event.payload || {};
+    if (event.node === "error") return "bad";
+    if (payload.stop_reason === "scenario_complete") return "good";
+    if (payload.stop_reason) return "bad";
+    if (payload.verdict === "MET") return payload.unproven ? "warn" : "good";
+    if (payload.verdict === "CANNOT_TELL") return "warn";
+    if (payload.effect === "no_effect") return "warn";
+    return "";
+  }
+
+  function thousands(count) {
+    return count < 1000 ? String(count) : (count / 1000).toFixed(1) + "k";
+  }
+
+  function showCost(totals) {
+    if (!totals) return;
+    el("cost").textContent =
+      "jev " + totals.jev_calls +
+      " · slm " + totals.slm_calls +
+      " · " + thousands(totals.tokens) + " tok" +
+      " · " + thousands(totals.text_bytes) + "b out";
+  }
+
+  function showStep(event) {
+    var payload = event.payload || {};
+    var card = el("step-card");
+    var where = event.node === "gate" || event.tick === 0
+      ? String(event.node).toUpperCase()
+      : String(event.node).toUpperCase() + " · step " + event.tick;
+    card.querySelector(".step-where").textContent = where;
+    card.querySelector(".step-says").textContent = says(event);
+    card.setAttribute("data-tone", tone(event));
+    facts(payload);
+  }
+
+  /* ---- the log, kept for reference ---- */
+
+  function mark(text) {
+    if (text === "MET" || text === "scenario_complete") return "is-met";
+    if (text === "rejected" || text === "unrecoverable" || text === "unmet") {
+      return "is-bad";
+    }
+    if (text === "navigator_stuck" || text === "CANNOT_TELL") return "is-warn";
+    if (text === "unproven") return "is-warn";
+    if (text === "budget" || text === "credentials") return "is-warn";
+    if (text === "unsupported_widget" || text === "doubt") return "is-warn";
+    if (text === "NOT_YET") return "is-ink";
+    return "";
+  }
+
+  function word(text) {
+    var span = document.createElement("span");
+    span.textContent = text;
+    var kind = mark(text);
+    if (kind) span.className = kind;
+    return span;
+  }
+
+  function markerText(marker) {
+    var shown = marker;
+    if (typeof shown !== "string" && typeof shown !== "number") {
+      try {
+        shown = JSON.stringify(shown);
+      } catch (err) {
+        shown = "set";
+      }
+    }
+    shown = String(shown);
+    if (shown.length > 80) shown = shown.slice(0, 80);
+    return shown;
+  }
+
+  function line(event) {
+    var node = event.node;
+    var payload = event.payload || {};
+    var row = document.createElement("div");
+    if (node === "error") {
+      row.appendChild(word("ERROR"));
+      if (payload.stop_reason) {
+        row.appendChild(document.createTextNode(" " + payload.stop_reason));
+      }
+      if (payload.detail) {
+        row.appendChild(document.createTextNode(" — " + payload.detail));
+      }
+    } else if (node === "gate") {
+      row.textContent = "GATE " + (payload.step || "");
+      if (payload.detail) {
+        row.appendChild(document.createTextNode(" " + payload.detail));
+      }
+    } else if (node === "prepare") {
+      var verb = payload.verb;
+      row.textContent = verb ? ("PREPARE " + verb + " rig") : "PREPARE";
+    } else if (node === "adjudicate") {
+      row.appendChild(document.createTextNode("ADJUDICATE "));
+      if (payload.milestone) {
+        row.appendChild(
+          document.createTextNode('"' + payload.milestone + '" ')
+        );
+      }
+      row.appendChild(word(String(payload.verdict || "")));
+      if (payload.unproven) {
+        row.appendChild(document.createTextNode(" "));
+        row.appendChild(word("unproven"));
+      }
+      if (payload.tier) {
+        row.appendChild(
+          document.createTextNode(" (tier " + payload.tier + ")")
+        );
+      }
+      if (payload.detail) {
+        row.appendChild(document.createTextNode(" " + payload.detail));
+      }
+    } else if (node === "replan") {
+      row.appendChild(document.createTextNode("REPLAN "));
+      row.appendChild(word(String(
+        payload.skipped ? "skipped" : (payload.mode || "")
+      )));
+      (payload.hints || []).forEach(function (one) {
+        row.appendChild(document.createTextNode(
+          " m" + (one.index + 1) + ' "' + one.text + '"'
+        ));
+      });
+      if (payload.doubt) {
+        row.appendChild(document.createTextNode(" "));
+        row.appendChild(word("doubt"));
+      }
+    } else {
+      row.appendChild(document.createTextNode(String(node).toUpperCase()));
+      ["effect", "operation"].forEach(function (key) {
+        var value = payload[key];
+        if (!value) return;
+        row.appendChild(document.createTextNode(" "));
+        row.appendChild(word(String(value)));
+      });
+      if (node === "decide" && payload.target) {
+        row.appendChild(document.createTextNode(" -> " + payload.target));
+      }
+      if (node === "act" && payload.value) {
+        row.appendChild(document.createTextNode(
+          " wrote " + JSON.stringify(payload.value) +
+          " (" + payload.source + ")"
+        ));
+      }
+      if (node === "act" && payload.rung) {
+        row.appendChild(document.createTextNode(" rung " + payload.rung));
+      }
+      if (node === "act" && payload.reason) {
+        row.appendChild(document.createTextNode(" reason: " + payload.reason));
+      }
+      if (payload.screenshot) {
+        row.appendChild(document.createTextNode(" " + payload.screenshot));
+      }
+    }
+    if (node === "observe" && payload.marker != null) {
+      row.appendChild(document.createTextNode(
+        " marker " + markerText(payload.marker)
+      ));
+    }
+    if (node === "observe" && typeof payload.action_count === "number") {
+      row.appendChild(document.createTextNode(
+        " actions " + payload.action_count
+      ));
+    }
+    if (node === "observe" && payload.place && payload.place.now) {
+      var dwell = dwellText(payload.place);
+      row.appendChild(document.createTextNode(
+        " at " + payload.place.now.path + ", " + dwell
+      ));
+    }
+    if (node === "decide" && payload.confidence != null) {
+      row.appendChild(document.createTextNode(
+        " confidence " + payload.confidence
+      ));
+    }
+    if (node === "decide" && payload.latency_ms != null) {
+      row.appendChild(document.createTextNode(
+        " latency_ms " + payload.latency_ms
+      ));
+    }
+    if (node === "reduce" && typeof payload.working_memory === "number") {
+      row.appendChild(document.createTextNode(
+        " memory " + payload.working_memory
+      ));
+    }
+    if (node === "reduce" && typeof payload.dead_controls === "number") {
+      row.appendChild(document.createTextNode(
+        " dead " + payload.dead_controls
+      ));
+    }
+    if (payload.stop_reason) {
+      row.appendChild(document.createTextNode(" "));
+      row.appendChild(word(String(payload.stop_reason)));
+    }
+    return row;
+  }
+
+  function notePlan(event) {
+    var payload = event.payload || {};
+    (payload.hints || []).forEach(function (one) {
+      OVERRIDES[one.index] = one;
+    });
+    if (payload.doubt) {
+      DOUBTS[(payload.judged === undefined) ? 0 : payload.judged] =
+        payload.doubt;
+    }
+    drawOverrides();
+    // Drawn at run start, before this event, so the marker is stamped
+    // onto the milestone row that is already on the rail.
+    paintDoubts();
+  }
+
+  function drawOverrides() {
+    var box = el("plan").querySelector(".plan-overrides");
+    if (!box) { return; }
+    box.textContent = "";
+    Object.keys(OVERRIDES).sort().forEach(function (key) {
+      var one = OVERRIDES[key];
+      var row = document.createElement("p");
+      // The plan as it NOW stands, not as it was authored.
+      row.textContent = "m" + (Number(key) + 1) + ": " + one.text
+        + (one.why ? " — " + one.why : "");
+      box.appendChild(row);
+    });
+  }
+
+  function paintDoubts() {
+    var chips = el("rail").children;
+    var index;
+    for (index = 0; index < chips.length; index += 1) {
+      var chip = chips[index];
+      var existing = chip.querySelector("[data-doubt]");
+      if (!DOUBTS[index]) {
+        if (existing) chip.removeChild(existing);
+        continue;
+      }
+      if (existing) {
+        existing.title = DOUBTS[index];
+        continue;
+      }
+      var flag = word("doubt");
+      flag.title = DOUBTS[index];
+      flag.setAttribute("data-doubt", "yes");
+      chip.appendChild(flag);
+    }
+  }
+
+  function resetFeed() {
+    el("feed").textContent = "";
+    el("rail").textContent = "";
+    rows = Object.create(null);
+    seenCount = 0;
+    weakCount = 0;
+    el("history").querySelector("summary").textContent = "History";
+    el("run-id").textContent = "";
+    el("cost").textContent = "";
+    el("plan").hidden = true;
+    el("plan").querySelector("pre").textContent = "";
+    OVERRIDES = {};
+    DOUBTS = {};
+    drawOverrides();
+    el("graph").setAttribute("data-live", "yes");
+    clearGraph();
+    closeLive();
+  }
+
+  function addEvent(event) {
+    var payload = event.payload || {};
+    var tick = String(event.tick);
+    var item = rows[tick];
+    if (!item) {
+      item = document.createElement("li");
+      el("feed").appendChild(item);
+      rows[tick] = item;
+    }
+    item.appendChild(line(event));
+    if (event.node === "replan") notePlan(event);
+    seenCount += 1;
+    el("history").querySelector("summary").textContent =
+      "History (" + seenCount + " events)";
+
+    showCost(event.totals);
+    if (event.node === "plan") {
+      var plan = el("plan");
+      plan.querySelector("pre").textContent = payload.brief || "(empty)";
+      plan.hidden = false;
+      return;
+    }
+    var stopped = Boolean(payload.stop_reason) || event.node === "error";
+    lightStage(event.node, stopped);
+    if (event.node === "adjudicate") {
+      // Which way the router went is the one thing a row of nodes cannot
+      // show, and it is the whole job of this node.
+      takeEdge(ROUTES[payload.route] || "");
+      if (payload.milestone) {
+        advanceRail(payload.milestone, payload.verdict, payload.unproven);
+      }
+    } else if (event.node === "observe") {
+      takeEdge(stopped ? "observe-end" : "observe-adjudicate");
+    } else if (event.node === "reduce") {
+      takeEdge(stopped ? "" : "reduce-observe");
+    } else if (FORWARD_OF[event.node]) {
+      takeEdge(FORWARD_OF[event.node]);
+    }
+    showStep(event);
+    if (stopped) {
+      var reason = payload.stop_reason || "vendor_error";
+      var good = reason === "scenario_complete" && weakCount < 1;
+      // "scenario_complete" with unproven milestones in it is the single
+      // most misleading thing this pane can say, so it does not say it.
+      var word = weakCount && reason === "scenario_complete"
+        ? weakCount + " unproven"
+        : reason;
+      setStatus("run-status", word, good ? "done" : "stopped");
+      if (weakCount && reason === "scenario_complete") {
+        var card = el("step-card");
+        card.setAttribute("data-tone", "warn");
+        card.querySelector(".step-says").textContent =
+          "Every milestone read MET, but " + weakCount + " of them passed " +
+          "without the agent changing anything. Those assertions are " +
+          "probably naming a control that was already on the page.";
+      }
+      if (!good && !weakCount && payload.milestone) {
+        milestoneState(payload.milestone, "unmet", "unmet");
+      }
+    }
+  }
+
+  function openCast(runId) {
+    var canvas = el("screencast");
+    var ctx = canvas.getContext("2d");
+    var proto = location.protocol === "https:" ? "wss://" : "ws://";
+    var url = proto + location.host + "/runs/" + runId + "/screencast";
+    liveSocket = new WebSocket(url);
+    liveSocket.binaryType = "blob";
+    liveSocket.onmessage = function (ev) {
+      castSeq += 1;
+      var mine = castSeq;
+      createImageBitmap(ev.data).then(function (bitmap) {
+        // Decoding is async, so without this guard a slow older frame can
+        // land after a newer one and leave the pane a step behind.
+        if (mine !== castSeq) {
+          bitmap.close();
+          return;
+        }
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        ctx.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        setStatus("cast-status", "live", "running");
+      });
+    };
+    liveSocket.onclose = function () {
+      setStatus("cast-status", "ended", "idle");
+    };
+  }
+
+  function endRun() {
+    // The stream closing is the only end-of-run signal a stop_reason-less
+    // run gives us; without this the pane sat on "starting" for ever.
+    el("graph").setAttribute("data-live", "no");
+    if (el("run-status").getAttribute("data-run") === "running") {
+      setStatus("run-status", "ended", "idle");
+    }
+  }
+
+  function attach(runId) {
+    closeLive();
+    liveSource = new EventSource("/runs/" + runId + "/events");
+    liveSource.onmessage = function (ev) {
+      addEvent(JSON.parse(ev.data));
+    };
+    liveSource.onerror = function () {
+      this.close();
+      endRun();
+    };
+    openCast(runId);
+  }
+
+  function showFeedError(text) {
+    var card = el("step-card");
+    card.querySelector(".step-where").textContent = "SETUP";
+    card.querySelector(".step-says").textContent = text;
+    card.setAttribute("data-tone", "bad");
+    setStatus("run-status", "not started", "stopped");
+  }
+
+  /* ---- milestones as rows ----
+     They used to be a JSON textarea. Authoring a grading contract by hand
+     in JSON is the same ask as authoring bindings: it makes the operator
+     do the machine's work. Each row is a sentence, a kind, and a tick. */
+
+  var KINDS = [
+    ["typed_visible", "what the agent typed is there"],
+    ["infer", "judge the page against a question"],
+    ["text_visible", "this exact text is on the page"],
+    ["text_absent", "this exact text is gone"]
+  ];
+
+  function stepRow(milestone) {
+    var item = document.createElement("li");
+    item.className = "step";
+    // The row editor only ticks reload. A switch_actor already on the
+    // milestone has to stay on the row, or an unsaved run cannot ask
+    // for that identity.
+    var switches = [];
+    (milestone.before || []).forEach(function (verb) {
+      if (!verb || verb.verb !== "switch_actor" || !verb.actor) return;
+      var who = String(verb.actor);
+      if (switches.indexOf(who) < 0) switches.push(who);
+    });
+    if (switches.length) {
+      item.setAttribute("data-switch-actor", JSON.stringify(switches));
+    }
+
+    var said = document.createElement("textarea");
+    said.className = "step-said";
+    said.rows = 2;
+    said.placeholder = "what is true afterwards";
+    said.value = milestone.description || "";
+
+    // The description says what must END UP true; this says how to go
+    // about it. They were one field, and the description was reused as
+    // the hint, so a scenario saved here lost whatever guidance its file
+    // carried -- and the agent got different instructions depending on
+    // whether you pressed Run or ran its tag.
+    var guide = document.createElement("textarea");
+    guide.className = "step-hint";
+    // Three lines of placeholder in a two-row box clipped the last words,
+    // so the guidance about what to do read as a broken sentence.
+    guide.rows = 3;
+    guide.placeholder =
+        "how to go about it -- which panel, what to look for, "
+        + "what to do if it is not in view";
+    guide.value = milestone.hint || "";
+
+    var row = document.createElement("div");
+    row.className = "step-row";
+
+    var how = document.createElement("span");
+    how.className = "step-lead";
+    how.textContent = "check by";
+
+    var kind = document.createElement("select");
+    kind.className = "step-kind";
+    KINDS.forEach(function (pair) {
+      var option = document.createElement("option");
+      option.value = pair[0];
+      option.textContent = pair[1];
+      kind.appendChild(option);
+    });
+    var assertion = milestone.assertion || {};
+    kind.value = assertion.kind || "typed_visible";
+
+    var needs = document.createElement("input");
+    needs.className = "step-text";
+    needs.type = "text";
+    needs.placeholder = "the text, or the question";
+    needs.value = assertion.text || "";
+
+    // "reload first" on its own read as "include this milestone", so an
+    // operator who ticked two of five believed the other three were off.
+    // Every milestone always runs; this only says whether the page is
+    // thrown away and re-fetched before the check.
+    var reload = document.createElement("label");
+    reload.className = "reload";
+    reload.title =
+      "Re-fetch the page before checking this milestone. It does not " +
+      "switch the milestone on or off - every milestone always runs.";
+    var tick = document.createElement("input");
+    tick.type = "checkbox";
+    tick.className = "step-reload";
+    tick.checked = (milestone.before || []).some(function (verb) {
+      return verb && verb.verb === "reload";
+    });
+    reload.appendChild(tick);
+    reload.appendChild(document.createTextNode("after reloading the page"));
+
+    var drop = document.createElement("button");
+    drop.type = "button";
+    drop.textContent = "Remove";
+    drop.addEventListener("click", function () {
+      item.remove();
+    });
+
+    function showText() {
+      needs.hidden = kind.value === "typed_visible";
+    }
+    kind.addEventListener("change", showText);
+    showText();
+
+    row.appendChild(how);
+    row.appendChild(kind);
+    row.appendChild(reload);
+    row.appendChild(drop);
+    item.appendChild(said);
+    item.appendChild(guide);
+    // The kind decides whether the text box is needed, so it comes first.
+    // The other way round the operator met a mystery input and only learned
+    // what it was for by reading the control underneath it.
+    item.appendChild(row);
+    item.appendChild(needs);
+    return item;
+  }
+
+  function drawSteps(list) {
+    var rows = el("milestone-rows");
+    rows.textContent = "";
+    (list || []).forEach(function (one) {
+      rows.appendChild(stepRow(one));
+    });
+  }
+
+  function readMilestones() {
+    var rows = el("milestone-rows").querySelectorAll(".step");
+    var milestones = [];
+    for (var index = 0; index < rows.length; index += 1) {
+      var step = rows[index];
+      var said = (step.querySelector(".step-said").value || "").trim();
+      var hint = (step.querySelector(".step-hint").value || "").trim();
+      var kind = step.querySelector(".step-kind").value;
+      var text = (step.querySelector(".step-text").value || "").trim();
+      if (!said) {
+        return {error: "Milestone " + (index + 1) + " needs a sentence."};
+      }
+      if (kind !== "typed_visible" && !text) {
+        return {
+          error: "Milestone " + (index + 1) + " needs its text or question."
+        };
+      }
+      var assertion = {kind: kind};
+      if (kind !== "typed_visible") assertion.text = text;
+      // Reload is the only tick. A switch kept on the row still has to
+      // ride on the spec, or the gate never changes actor.
+      var before = [];
+      if (step.querySelector(".step-reload").checked) {
+        before.push({verb: "reload"});
+      }
+      var switched = step.getAttribute("data-switch-actor");
+      if (switched) {
+        var listed = [];
+        try {
+          listed = JSON.parse(switched);
+        } catch (err) {
+          listed = [];
+        }
+        if (listed && listed.forEach) {
+          var known = appActorNames();
+          listed.forEach(function (name) {
+            var who = String(name || "");
+            if (!who) return;
+            // An empty list means the app has not loaded. Dropping every
+            // switch then would throw away verbs already on the row.
+            // Undeclared names are filtered only once that list exists.
+            if (known.length && known.indexOf(who) < 0) return;
+            before.push({verb: "switch_actor", actor: who});
+          });
+        }
+      }
+      milestones.push({
+        id: "m" + (index + 1),
+        description: said,
+        // Falls back to the description only when nothing was written --
+        // a restatement of the outcome guides nothing, but it is better
+        // than an empty hint.
+        hint: hint || said,
+        assertion: assertion,
+        before: before
+      });
+    }
+    if (!milestones.length) {
+      return {error: "Add a milestone, or press Draft from goal."};
+    }
+    return {milestones: milestones};
+  }
+
+  el("add-milestone").addEventListener("click", function () {
+    el("milestone-rows").appendChild(stepRow({}));
+  });
+
+  var draft = el("draft");
+  draft.addEventListener("click", function () {
+    var goal = (field("goal").value || "").trim();
+    if (!goal) {
+      showFeedError("Write the goal first; the draft comes from it.");
+      field("goal").focus();
+      return;
+    }
+    draft.disabled = true;
+    draft.textContent = "Drafting…";
+    fetch("/milestones", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({goal: goal, ui_md: field("ui_md").value || ""})
+    }).then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (body) {
+      if (!body || !body.milestones) {
+        showFeedError("The draft came back unusable. Try rewording the goal.");
+        return;
+      }
+      drawSteps(body.milestones);
+      var card = el("step-card");
+      card.querySelector(".step-where").textContent = "DRAFTED";
+      card.querySelector(".step-says").textContent =
+        body.milestones.length + " milestones drafted from the goal. " +
+        "Read them before you run — they are a guess, and you are the one " +
+        "who knows the app.";
+      card.setAttribute("data-tone", "warn");
+    }).catch(function () {
+      showFeedError("The draft could not be fetched.");
+    }).then(function () {
+      draft.disabled = false;
+      draft.textContent = "Draft from goal";
+    });
+  });
+
+  function actorCreds(emailId, passwordId) {
+    var emailBox = el(emailId);
+    var passwordBox = el(passwordId);
+    if (!emailBox || !passwordBox) return null;
+    var email = (emailBox.value || "").trim();
+    var password = passwordBox.value || "";
+    if (!email && !password) return null;
+    return {email: email, password: password};
+  }
+
+  function readActors() {
+    var actors = {};
+    var userA = actorCreds("user-a-email", "user-a-password");
+    var userB = actorCreds("user-b-email", "user-b-password");
+    if (userA) actors.user_a = userA;
+    if (userB) actors.user_b = userB;
+    return actors;
+  }
+
+  // The app last fetched. Absent keys on a test case inherit from this.
+  // An empty object still counts as present, so it must not be sent.
+  var loadedApp = null;
+  // Which app the OPEN test case actually belongs to -- set from the saved
+  // file, never from the header picker. A picker switch while a test case
+  // is open must not reassign its parent on Save; only a genuinely new,
+  // unsaved test case falls back to the picker's current app.
+  var openTestcaseApp = null;
+
+  function appActorNames() {
+    if (!loadedApp || !loadedApp.actors || !loadedApp.actors.length) {
+      return [];
+    }
+    var names = [];
+    loadedApp.actors.forEach(function (name) {
+      if (name) names.push(String(name));
+    });
+    return names;
+  }
+
+  function count(id, fallback) {
+    // A blank box is not a choice. 0 is: value > 0 used to turn it into
+    // the fallback (3 or 4000).
+    var raw = el(id).value;
+    if (raw === "") return fallback;
+    var value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+  }
+
+  function knobValue(key, data) {
+    if (key === "headed") return data.get("headed") === "on";
+    // Blank is the birth value. A typed 0 stays 0.
+    if (key === "k") return count("k", 8);
+    if (key === "text_trim") return count("text-trim", 6000);
+    if (key === "max_steps") return count("max-steps", 40);
+    if (key === "per_milestone_steps") {
+      return count("per-milestone-steps", 8);
+    }
+    if (key === "no_effect_limit") return count("no-effect-limit", 3);
+    if (key === "gate_steps") return count("gate-steps", 8);
+    return count("settle-ms", 4000);
+  }
+
+  function readTags() {
+    return (el("tags").value || "").split(",").map(function (one) {
+      return one.trim();
+    }).filter(Boolean);
+  }
+
+  function readSpec() {
+    var loaded = readMilestones();
+    if (loaded.error) return loaded;
+    var form = document.querySelector("#pane-setup form");
+    var data = new FormData(form);
+    var actor = (el("actor").value || "").trim();
+    if (!actor) {
+      var names = appActorNames();
+      if (names.length) actor = names[0];
+    }
+    var spec = {
+      app: openTestcaseApp || currentApp(),
+      scenario: (el("config-name").value || "").trim() || null,
+      tags: readTags(),
+      goal: data.get("goal") || "",
+      test_data: data.get("test_data") || "",
+      actor: actor,
+      milestones: loaded.milestones
+    };
+    var defaults = {};
+    if (loadedApp && loadedApp.defaults) defaults = loadedApp.defaults;
+    DEFAULT_KEYS.forEach(function (key) {
+      var value = knobValue(key, data);
+      var box = runControl(key);
+      // false and 0 are values. == null is only a missing entry.
+      if (loadedApp && defaults[key] != null) {
+        if (value !== defaults[key]) spec[key] = value;
+        return;
+      }
+      // No cached app, or this app never set the key. The value the
+      // control was born with is not an override. While the next app
+      // is loading the previous one is already cleared, so a value it
+      // painted, and the operator has not touched, is not one either.
+      if (loadedApp) {
+        if (stillBorn(key)) return;
+        spec[key] = value;
+        return;
+      }
+      if (currentApp() && box && knobUntouched(key, box)) return;
+      spec[key] = value;
+    });
+    var path = data.get("start_path") || "";
+    if (!loadedApp) {
+      var paintedPath = "";
+      if (runShown && runShown.start_path != null) {
+        paintedPath = String(runShown.start_path);
+      }
+      // An app is selected but not cached yet. The path in the box was
+      // painted by the previous one, unless the operator edited it.
+      var carried = currentApp() && (path === "" || path === paintedPath);
+      if (!carried) spec.start_path = path || "/";
+    } else if (path !== "" && path !== loadedApp.entrypoint) {
+      spec.start_path = path;
+    }
+    return {spec: spec};
+  }
+
+  function railFrom(list) {
+    return list.map(function (item, index) {
+      var id = item && item.id ? String(item.id) : "milestone " + (index + 1);
+      var label = item && item.description ? String(item.description) : id;
+      return {id: id, label: label};
+    });
+  }
+
+  var run = el("run-button");
+  run.addEventListener("click", function () {
+    // The fetch has not filled loadedApp. Guessing user_a would open
+    // the dialog for an identity this app may not have.
+    if (!loadedApp) {
+      showFeedError("The app is still loading.");
+      return;
+    }
+    var loaded = readSpec();
+    if (loaded.error) {
+      showFeedError(loaded.error);
+      return;
+    }
+    // Ask for the actors on the spec about to be posted: its actor,
+    // then each switch its milestones name. Only names the loaded app
+    // declares. A saved row's actors_needed is the file, not this form.
+    var declared = appActorNames();
+    var actors = [];
+    var primary = loaded.spec.actor || "";
+    if (primary && declared.indexOf(primary) >= 0) actors.push(primary);
+    (loaded.spec.milestones || []).forEach(function (milestone) {
+      (milestone.before || []).forEach(function (verb) {
+        if (!verb || verb.verb !== "switch_actor" || !verb.actor) return;
+        var who = String(verb.actor);
+        if (declared.indexOf(who) < 0 || actors.indexOf(who) >= 0) return;
+        actors.push(who);
+      });
+    });
+    askCredentials(actors, "Run", function (creds) {
+      showRunPane("agent");
+      resetFeed();
+      resetCast();
+      milestones = railFrom(loaded.spec.milestones);
+      drawMilestoneRail();
+      setStatus("run-status", "starting", "running");
+      var card = el("step-card");
+      card.querySelector(".step-where").textContent = "STARTING";
+      card.querySelector(".step-says").textContent =
+        "Launching Chromium and signing in. The first frame arrives once the " +
+        "login page loads.";
+      card.setAttribute("data-tone", "");
+      loaded.spec.credentials = creds;
+      fetch("/runs", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(loaded.spec)
+      }).then(function (res) {
+      if (!res.ok) {
+        showFeedError("Run was rejected.");
+        return null;
+      }
+      return res.json();
+    }).then(function (body) {
+      if (!body || !body.run_id) return;
+      el("run-id").textContent = "runs/" + body.run_id;
+      attach(body.run_id);
+    });
+    });
+  });
+
+  drawWires();
+  window.addEventListener("resize", drawWires);
+  // Web fonts land after first paint and change every tile's width, so the
+  // wires have to be measured again once they do.
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(drawWires);
+  }
+
+  /* ---- saving and reusing a scenario ----
+     The file never holds credentials. Passwords live only in this browser,
+     keyed by app name, and never leave the machine. */
+
+  var FIELDS = [
+    "goal", "start_path", "test_data", "k", "per_milestone_steps",
+    "max_steps", "no_effect_limit", "gate_steps", "settle_ms", "text_trim",
+    "actor"
+  ];
+  var APP_FIELDS = ["app_url", "login_path", "entrypoint", "ui_md",
+                    "identifier_label"];
+  var DEFAULT_KEYS = ["k", "text_trim", "max_steps", "per_milestone_steps",
+                      "no_effect_limit", "gate_steps", "settle_ms",
+                      "headed"];
+  var CREDS = [
+    ["user-a-email", "user_a", "email"],
+    ["user-a-password", "user_a", "password"],
+    ["user-b-email", "user_b", "email"],
+    ["user-b-password", "user_b", "password"]
+  ];
+
+  function field(name) {
+    return document.querySelector('[name="' + name + '"]');
+  }
+
+  function appCreds(name) {
+    // Keyed by the app. Keyed by scenario, switching scenario lost the
+    // password even though it is the same app and the same login.
+    try {
+      return JSON.parse(
+        localStorage.getItem("cadra-creds-app-" + name) || "{}"
+      );
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function rememberCreds(name) {
+    var held = {};
+    var saw = false;
+    CREDS.forEach(function (row) {
+      var box = el(row[0]);
+      if (!box) return;
+      saw = true;
+      var value = box.value || "";
+      if (value) held[row[0]] = value;
+    });
+    // The panel owns this key. The old boxes are gone, and writing {}
+    // here would erase a password the operator asked to keep.
+    if (!saw) return;
+    localStorage.setItem("cadra-creds-app-" + name, JSON.stringify(held));
+  }
+
+  function fillForm(spec, name) {
+    FIELDS.forEach(function (key) {
+      var box = field(key);
+      if (!box) return;
+      var value = spec[key];
+      if (value == null) {
+        box.value = "";
+      } else if (typeof value === "object") {
+        box.value = JSON.stringify(value, null, 2);
+      } else {
+        box.value = String(value);
+      }
+    });
+    field("headed").checked = spec.headed === true;
+    drawSteps(spec.milestones || []);
+    el("tags").value = (spec.tags || []).join(", ");
+    // Keys the scenario already set stay. loadApp fills only the ones it omits.
+    loadApp(spec.app || "", spec);
+    // A name means this is a saved test case: its parent is whatever the
+    // file says, under either spelling, never the header picker. No name
+    // means a new, unsaved test case, which has no parent yet.
+    openTestcaseApp = name ? String(spec.app || spec.environment || "") : null;
+    el("config-name").value = name;
+  }
+
+  var scenarioTicket = 0;
+
+  function currentApp() {
+    return localStorage.getItem("cadra-current-app") || "";
+  }
+
+  function setCurrentApp(name) {
+    localStorage.setItem("cadra-current-app", name || "");
+    el("app-switch").value = name || "";
+  }
+
+  function defaultBox(key) {
+    return document.querySelector('[data-default="' + key + '"]');
+  }
+
+  function drawAppForm(body) {
+    body = body || {};
+    el("app-name").value = body.name || "";
+    APP_FIELDS.forEach(function (key) {
+      var box = field(key);
+      if (box) box.value = body[key] == null ? "" : String(body[key]);
+    });
+    el("app-actors").value = (body.actors || []).join(", ");
+    var defaults = body.defaults || {};
+    DEFAULT_KEYS.forEach(function (key) {
+      var box = defaultBox(key);
+      if (!box) return;
+      if (box.type === "checkbox") {
+        box.checked = defaults[key] === true;
+        return;
+      }
+      box.value = defaults[key] == null ? "" : String(defaults[key]);
+    });
+  }
+
+  function readAppForm() {
+    var body = {name: (el("app-name").value || "").trim()};
+    APP_FIELDS.forEach(function (key) {
+      body[key] = field(key).value || "";
+    });
+    body.actors = (el("app-actors").value || "").split(",").map(
+      function (one) { return one.trim(); }
+    ).filter(Boolean);
+    if (!body.actors.length) body.actors = ["user_a"];
+    var defaults = {};
+    DEFAULT_KEYS.forEach(function (key) {
+      var box = defaultBox(key);
+      if (!box) return;
+      if (box.type === "checkbox") {
+        defaults[key] = box.checked;
+        return;
+      }
+      var said = (box.value || "").trim();
+      var value = Number(said);
+      // Every key is stored. A blank box is the number the run form
+      // was born with. 0 stays 0: value || seed would replace it.
+      if (said !== "" && isFinite(value)) defaults[key] = value;
+      else defaults[key] = Number(RUN_SEED[key]);
+    });
+    body.defaults = defaults;
+    return body;
+  }
+
+  // The run form is born with hard-coded numbers, max steps 40 among them.
+  // Those are not the app's defaults, so readSpec would send them and the
+  // merge would store an override nobody chose. runBorn is each control's
+  // value at startup, before any app paints. runShown is the last value
+  // copied from an app. A different value is the operator's, or a scenario's,
+  // and is left where it is.
+  var RUN_SEED = {
+    k: "8",
+    text_trim: "6000",
+    max_steps: "40",
+    per_milestone_steps: "8",
+    no_effect_limit: "3",
+    gate_steps: "8",
+    settle_ms: "4000"
+  };
+  var runShown = null;
+  var runBorn = {};
+  var appTicket = 0;
+  var testcaseTicket = 0;
+
+  function runControl(key) {
+    if (key === "k") return el("k");
+    if (key === "text_trim") return el("text-trim");
+    if (key === "max_steps") return el("max-steps");
+    if (key === "per_milestone_steps") return el("per-milestone-steps");
+    if (key === "no_effect_limit") return el("no-effect-limit");
+    if (key === "gate_steps") return el("gate-steps");
+    if (key === "settle_ms") return el("settle-ms");
+    if (key === "headed") return field("headed");
+    return null;
+  }
+
+  function rememberRunBorn() {
+    DEFAULT_KEYS.forEach(function (key) {
+      var box = runControl(key);
+      if (!box) return;
+      if (box.type === "checkbox") {
+        runBorn[key] = box.checked;
+        return;
+      }
+      runBorn[key] = box.value || "";
+    });
+  }
+
+  function stillBorn(key) {
+    var box = runControl(key);
+    if (!box) return false;
+    if (box.type === "checkbox") return box.checked === (runBorn[key] === true);
+    return (box.value || "") === String(runBorn[key] == null ? "" : runBorn[key]);
+  }
+
+  function knobUntouched(key, box) {
+    if (box.type === "checkbox") {
+      var shown = false;
+      if (runShown && runShown.headed === true) shown = true;
+      return box.checked === shown;
+    }
+    var current = box.value || "";
+    if (current === "") return true;
+    var shownValue = RUN_SEED[key];
+    if (runShown && runShown[key] != null) shownValue = String(runShown[key]);
+    return current === shownValue;
+  }
+
+  function rememberRun(key, value) {
+    if (!runShown) runShown = {};
+    runShown[key] = value;
+  }
+
+  function paintRunForm(body, spec) {
+    var defaults = body.defaults || {};
+    DEFAULT_KEYS.forEach(function (key) {
+      var box = runControl(key);
+      if (!box) return;
+      if (spec && spec[key] != null) return;
+      if (!spec && !knobUntouched(key, box)) return;
+      if (defaults[key] == null) {
+        // This app does not name the key. Put the control back to the
+        // value it was born with, unless a scenario or the operator
+        // already claimed it (those returns sit above).
+        if (box.type === "checkbox") {
+          box.checked = runBorn[key] === true;
+          rememberRun(key, box.checked);
+          return;
+        }
+        box.value = runBorn[key] == null ? "" : String(runBorn[key]);
+        rememberRun(key, box.value);
+        return;
+      }
+      if (box.type === "checkbox") {
+        box.checked = defaults[key] === true;
+        rememberRun(key, box.checked);
+        return;
+      }
+      box.value = String(defaults[key]);
+      rememberRun(key, box.value);
+    });
+    var start = field("start_path");
+    if (!start) return;
+    var path = start.value || "";
+    var entry = body.entrypoint == null ? "" : String(body.entrypoint);
+    var painted = "";
+    if (runShown && runShown.start_path != null) {
+      painted = String(runShown.start_path);
+    }
+    var keeping = false;
+    if (spec && spec.start_path) keeping = true;
+    if (path !== "" && path !== painted) keeping = true;
+    if (keeping) return;
+    start.value = entry;
+    rememberRun("start_path", entry);
+  }
+
+  function loadApp(name, spec) {
+    // A slower fetch must not paint an app the operator has already left.
+    var ticket = ++appTicket;
+    var held = spec || null;
+    // Drop the previous body before the fetch. readSpec in this gap
+    // must not inherit it. The ticket still ignores a stale response.
+    loadedApp = null;
+    if (!name) {
+      drawAppForm({});
+      return Promise.resolve();
+    }
+    return fetch("/apps/" + encodeURIComponent(name)).then(function (res) {
+      if (ticket !== appTicket) return null;
+      return res.ok ? res.json() : null;
+    }).then(function (body) {
+      if (ticket !== appTicket) return;
+      if (!body) return;
+      loadedApp = body;
+      drawAppForm(body);
+      paintRunForm(body, held);
+    });
+  }
+
+  function listApps() {
+    return fetch("/apps").then(function (res) {
+      return res.ok ? res.json() : {names: []};
+    }).then(function (body) {
+      var names = body.names || [];
+      var select = el("app-switch");
+      select.textContent = "";
+      names.forEach(function (name) {
+        var option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        select.appendChild(option);
+      });
+      var chosen = currentApp();
+      if (names.indexOf(chosen) < 0) chosen = names[0] || "";
+      setCurrentApp(chosen);
+      return names;
+    });
+  }
+
+  function saveApp() {
+    var body = readAppForm();
+    if (!/^[a-z0-9-]{1,40}$/.test(body.name)) {
+      setStatus("appconfig-status", "name it first", "stopped");
+      el("app-name").focus();
+      return;
+    }
+    // A switch while this PUT is in flight bumps appTicket. The file
+    // still saves. A later ticket must not paint this app back.
+    var ticket = appTicket;
+    fetch("/apps/" + encodeURIComponent(body.name), {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      if (!res.ok) {
+        setStatus("appconfig-status", "rejected", "stopped");
+        return;
+      }
+      setStatus("appconfig-status", "saved", "done");
+      if (ticket !== appTicket) {
+        listApps();
+        return;
+      }
+      // This body is newer than any app fetch still in flight.
+      appTicket += 1;
+      loadedApp = body;
+      paintRunForm(body, null);
+      // listApps already selects the current app. A switch while the
+      // refresh is in flight bumps the ticket; do not paint this name back.
+      var kept = appTicket;
+      listApps().then(function () {
+        if (kept !== appTicket) return;
+        setCurrentApp(body.name);
+      });
+    });
+  }
+
+  el("save-app").addEventListener("click", saveApp);
+  el("forget-signin").addEventListener("click", function () {
+    var name = currentApp();
+    localStorage.removeItem("cadra-creds-app-" + name);
+    setStatus("appconfig-status", "sign-in forgotten", "done");
+  });
+  el("open-appconfig").addEventListener("click", function () {
+    // The form must not be editable while a load for it is still in
+    // flight -- a resolved fetch landing mid-edit clobbers whatever the
+    // operator typed, or lands between a select-all and an insert and
+    // concatenates onto it. Showing the view only after the load settles
+    // removes that window entirely. The read is a local file, but the
+    // button still gets a visible pending state for a slow one.
+    setStatus("appconfig-status", "loading...", "running");
+    loadApp(currentApp()).then(function () {
+      setStatus("appconfig-status", "", "");
+      showView("appconfig");
+    });
+  });
+  el("app-switch").addEventListener("change", function () {
+    setCurrentApp(el("app-switch").value);
+    loadApp(el("app-switch").value);
+    // A tag from the previous app may not exist in this one.
+    activeTag = "";
+    drawTestcases();
+  });
+
+  rememberRunBorn();
+  listApps().then(function (names) {
+    if (currentApp()) loadApp(currentApp());
+    // A test case cannot exist without a parent, so with no app saved the
+    // only useful screen is the one that makes one.
+    showView(names.length ? "testcases" : "appconfig");
+  });
+
+  var batchSource = null;
+
+  function drawRail(rows) {
+    var rail = el("batch-rows");
+    rail.textContent = "";
+    rows.forEach(function (row) {
+      var item = document.createElement("li");
+      item.setAttribute("data-batch-row", row.scenario);
+      item.setAttribute("data-state", row.state);
+      var name = document.createElement("b");
+      name.textContent = row.scenario;
+      var state = document.createElement("i");
+      state.textContent = row.state;
+      item.appendChild(name);
+      item.appendChild(state);
+      rail.appendChild(item);
+    });
+  }
+
+  function railState(scenario, state) {
+    var row = document.querySelector(
+      '[data-batch-row="' + scenario + '"]'
+    );
+    if (!row) return;
+    row.setAttribute("data-state", state);
+    row.querySelector("i").textContent = state;
+  }
+
+  function attachBatch(batchId) {
+    // Only "which run is live" comes down this stream. The Live and Agent
+    // panes are the existing ones, re-pointed at that id.
+    batchSource = new EventSource("/batches/" + batchId + "/events");
+    batchSource.onmessage = function (ev) {
+      var said = JSON.parse(ev.data);
+      if (said.event === "scenario_started") {
+        railState(said.scenario, "running");
+        resetFeed();
+        resetCast();
+        attach(said.run_id);
+      } else if (said.event === "scenario_finished") {
+        var row = document.querySelector(
+          '[data-batch-row][data-state="running"]'
+        );
+        if (row) railState(row.getAttribute("data-batch-row"), "done");
+      } else if (said.event === "batch_finished") {
+        setStatus("batch-status", said.status,
+                  said.status === "done" ? "done" : "stopped");
+        fetch("/batches/" + batchId).then(function (res) {
+          return res.ok ? res.json() : null;
+        }).then(function (batch) {
+          if (batch && batch.runs) drawRail(batch.runs);
+        });
+        this.close();
+        batchSource = null;
+      }
+    };
+    batchSource.onerror = function () { this.close(); };
+  }
+
+  function rememberedCreds(appName) {
+    try {
+      return JSON.parse(
+        localStorage.getItem("cadra-creds-app-" + appName) || "{}"
+      );
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function neededFor(rows) {
+    // The union across the set, in first-use order. One prompt per batch.
+    var seen = [];
+    rows.forEach(function (row) {
+      (row.actors_needed || []).forEach(function (name) {
+        if (seen.indexOf(name) < 0) seen.push(name);
+      });
+    });
+    return seen.length ? seen : ["user_a"];
+  }
+
+  function actorGroup(name, label, held) {
+    var box = document.createElement("div");
+    box.setAttribute("data-actor-group", name);
+    var who = document.createElement("b");
+    who.textContent = name;
+    box.appendChild(who);
+    [[label || "Email", "email", "text"],
+     ["Password", "password", "password"]].forEach(function (row) {
+      var wrap = document.createElement("label");
+      wrap.textContent = row[0];
+      var input = document.createElement("input");
+      input.type = row[2];
+      input.autocomplete = "off";
+      input.setAttribute("data-cred", name + ":" + row[1]);
+      input.value = (held[name] || {})[row[1]] || "";
+      wrap.appendChild(input);
+      box.appendChild(wrap);
+    });
+    return box;
+  }
+
+  var credsGo = null;
+
+  function askCredentials(actors, label, go) {
+    var appName = currentApp();
+    var held = rememberedCreds(appName);
+    var identifier = (field("identifier_label") || {}).value || "";
+    var fields = el("signin-fields");
+    fields.textContent = "";
+    actors.forEach(function (name) {
+      fields.appendChild(actorGroup(name, identifier, held));
+    });
+    el("signin-title").textContent = "Sign in to " + appName;
+    el("signin-says").textContent =
+      "Asked once for this run. Passwords are never written to a file.";
+    el("signin-remember").checked = Object.keys(held).length > 0;
+    el("signin-go").textContent = label;
+    credsGo = go;
+    el("signin").showModal();
+    var first = fields.querySelector("input");
+    // Pre-filled values are the common case, so focus the button, not the
+    // first field: it is one Enter. The panel still appears every time --
+    // it is the only place that states which identity a run will use, and
+    // a wrong identity does not fail fast, it burns the whole run.
+    if (first && !first.value) first.focus();
+    else el("signin-go").focus();
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    el("signin-cancel").addEventListener("click", function () {
+      credsGo = null;
+      el("signin").close();
+    });
+
+    el("signin-form").addEventListener("submit", function () {
+      var credentials = {};
+      document.querySelectorAll("[data-cred]").forEach(function (input) {
+        var parts = input.getAttribute("data-cred").split(":");
+        credentials[parts[0]] = credentials[parts[0]] || {};
+        credentials[parts[0]][parts[1]] = input.value || "";
+      });
+      var key = "cadra-creds-app-" + currentApp();
+      if (el("signin-remember").checked) {
+        localStorage.setItem(key, JSON.stringify(credentials));
+      } else {
+        localStorage.removeItem(key);
+      }
+      var go = credsGo;
+      credsGo = null;
+      if (go) go(credentials);
+    });
+  });
+
+  function startBatch(kind, label, creds) {
+    fetch("/batches", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({kind: kind, label: label,
+                            credentials: creds, app: currentApp()})
+    }).then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (body) {
+      if (!body) {
+        var said = "No scenario matches that tag.";
+        // The step card lives in the run view. A tag run starts from the
+        // list, which is still on screen, so the sentence has to land there.
+        if (el("view-testcases").hidden) {
+          showFeedError(said);
+        } else {
+          el("chip-run-says").textContent = said;
+          el("chip-run").hidden = false;
+        }
+        return;
+      }
+      showView("run");
+      showRunPane("agent");
+      setStatus("batch-status", "running", "running");
+      // The batch file is rewritten as each scenario starts. A read in
+      // the middle of that write comes back empty, so try again.
+      function giveUpOnBatch() {
+        showRunPane("setup");
+        showFeedError("Could not open the batch.");
+      }
+      function openBatch(attempt) {
+        fetch("/batches/" + body.batch_id).then(function (res) {
+          return res.ok ? res.json() : null;
+        }).then(function (batch) {
+          if (!batch || !batch.runs) {
+            if (attempt < 8) {
+              setTimeout(function () { openBatch(attempt + 1); }, 40);
+            } else {
+              giveUpOnBatch();
+            }
+            return;
+          }
+          drawRail(batch.runs);
+          el("batch-rail").hidden = false;
+          attachBatch(body.batch_id);
+        }).catch(function () {
+          if (attempt < 8) {
+            setTimeout(function () { openBatch(attempt + 1); }, 40);
+          } else {
+            giveUpOnBatch();
+          }
+        });
+      }
+      openBatch(0);
+      el("stop-batch").onclick = function () {
+        fetch("/batches/" + body.batch_id + "/stop", {method: "POST"});
+      };
+    });
+  }
+
+  var testcases = [];
+  var activeTag = "";
+
+  function activateOn(node, run) {
+    // A row that only answers a click is unusable without a mouse. Space
+    // must preventDefault or the page scrolls instead of activating.
+    node.addEventListener("click", run);
+    node.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        run();
+      }
+    });
+  }
+
+  function lastWords(last) {
+    if (!last) return ["never", "never run"];
+    var good = last.total > 0 && last.met === last.total;
+    return [good ? "pass" : "fail",
+            last.met + "/" + last.total + " met · " +
+            String(last.finished || "").slice(0, 10)];
+  }
+
+  function testcaseRow(row) {
+    var item = document.createElement("li");
+    item.setAttribute("data-testcase-row", row.name);
+    item.setAttribute("role", "button");
+    item.setAttribute("tabindex", "0");
+    var said = lastWords(row.last);
+    item.setAttribute("data-last", said[0]);
+
+    var name = document.createElement("b");
+    name.textContent = row.name;
+    var tags = document.createElement("span");
+    tags.className = "row-tags";
+    tags.textContent = (row.tags || []).join(" · ");
+    var where = document.createElement("span");
+    where.className = "row-where";
+    var parts = [row.milestones + " milestone" +
+                 (row.milestones === 1 ? "" : "s")];
+    if (row.start_path) parts.push(row.start_path);
+    if ((row.overrides || []).length) {
+      parts.push(row.overrides.join(", ") + " overridden");
+    }
+    if (row.goal) parts.push(trim(row.goal, 54));
+    where.textContent = parts.join(" · ");
+    var last = document.createElement("span");
+    last.className = "row-last";
+    // Not colour alone: the words say it too.
+    last.textContent = said[1];
+
+    item.appendChild(name);
+    item.appendChild(tags);
+    item.appendChild(where);
+    item.appendChild(last);
+    item.setAttribute("aria-label",
+                      row.name + ", " + said[1] + ", press to open");
+    activateOn(item, function () { openTestcase(row.name); });
+    return item;
+  }
+
+  function shownTestcases() {
+    if (!activeTag) return testcases;
+    return testcases.filter(function (row) {
+      return (row.tags || []).indexOf(activeTag) >= 0;
+    });
+  }
+
+  function allTags() {
+    var seen = [];
+    testcases.forEach(function (row) {
+      (row.tags || []).forEach(function (tag) {
+        if (seen.indexOf(tag) < 0) seen.push(tag);
+      });
+    });
+    return seen.sort();
+  }
+
+  function chip(label, value, count) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label + " " + count;
+    button.setAttribute("data-current", activeTag === value ? "yes" : "no");
+    button.addEventListener("click", function () {
+      activeTag = value;
+      drawTestcases();
+    });
+    return button;
+  }
+
+  function drawChips() {
+    var strip = el("tag-chips");
+    strip.textContent = "";
+    strip.appendChild(chip("all", "", testcases.length));
+    allTags().forEach(function (tag) {
+      var covered = testcases.filter(function (row) {
+        return (row.tags || []).indexOf(tag) >= 0;
+      }).length;
+      strip.appendChild(chip(tag, tag, covered));
+    });
+    // The point of a chip: you see what a tag covers BEFORE running it,
+    // so a batch is never a surprise.
+    var shown = shownTestcases().length;
+    el("chip-run").hidden = shown < 1;
+    el("chip-run-says").textContent = activeTag
+      ? shown + " test case" + (shown === 1 ? "" : "s") +
+        " tagged " + activeTag
+      : "all " + shown + " test case" + (shown === 1 ? "" : "s");
+    el("run-chip").textContent = "Run these " + shown;
+  }
+
+  el("run-chip").addEventListener("click", function () {
+    var rows = shownTestcases();
+    var kind = activeTag ? "tag" : "all";
+    var tag = activeTag || "all";
+    // The fetch has not filled loadedApp. Guessing user_a would open
+    // the dialog for an identity this app may not have. The sentence
+    // lands on the list: the run card is not on screen.
+    if (!loadedApp) {
+      el("chip-run-says").textContent = "The app is still loading.";
+      el("chip-run").hidden = false;
+      return;
+    }
+    askCredentials(neededFor(rows), "Run " + rows.length, function (creds) {
+      startBatch(kind, tag, creds);
+    });
+  });
+
+  function drawTestcases() {
+    // A slower list must not paint an app the operator has already left.
+    var ticket = ++testcaseTicket;
+    var name = currentApp();
+    if (!name) {
+      testcases = [];
+      el("testcase-rows").textContent = "";
+      el("testcase-empty").hidden = false;
+      el("testcase-count").textContent = "no app";
+      el("tag-chips").textContent = "";
+      el("chip-run").hidden = true;
+      return Promise.resolve();
+    }
+    return fetch("/testcases?app=" + encodeURIComponent(name)).then(
+      function (res) {
+        if (ticket !== testcaseTicket) return null;
+        return res.ok ? res.json() : {testcases: []};
+      }
+    ).then(function (body) {
+      if (ticket !== testcaseTicket) return;
+      if (!body) return;
+      testcases = body.testcases || [];
+      if (activeTag && !shownTestcases().length) activeTag = "";
+      drawChips();
+      var shown = shownTestcases();
+      var rows = el("testcase-rows");
+      rows.textContent = "";
+      shown.forEach(function (row) { rows.appendChild(testcaseRow(row)); });
+      el("testcase-empty").hidden = testcases.length > 0;
+      el("testcase-count").textContent =
+        shown.length + " of " + testcases.length;
+    });
+  }
+
+  function openTestcase(name) {
+    // Show the view first: loadScenario fills the form, and a form nobody
+    // can see filling is just a pause with nothing on screen.
+    showView("run");
+    showRunPane("setup");
+    el("setup-title").textContent = name;
+    el("config-name").value = name;
+    loadScenario(name);
+  }
+
+  function newTestcase() {
+    showView("run");
+    showRunPane("setup");
+    el("setup-title").textContent = "New test case";
+    // An omitted milestone list draws no rows. A milestones array
+    // literal in this script fails the authoring chrome test.
+    // Keep the current app so an unsaved run uses its actor names.
+    fillForm({app: currentApp()}, "");
+    el("config-name").value = "";
+  }
+
+  el("new-testcase").addEventListener("click", newTestcase);
+
+  el("open-import").addEventListener("click", function () {
+    var panel = el("import-panel");
+    panel.hidden = !panel.hidden;
+    el("import-said").textContent = "";
+    if (!panel.hidden) el("import-json").focus();
+  });
+
+  el("cancel-import").addEventListener("click", function () {
+    el("import-panel").hidden = true;
+  });
+
+  function sendImport(body, said) {
+    var where = "/configs/import";
+    if (el("import-replace").checked) where += "?replace=true";
+    return fetch(where, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (answered) {
+      if (!answered) {
+        said.textContent = "The lab refused the whole payload.";
+        return;
+      }
+      var words = [];
+      if (answered.saved.length) {
+        words.push("imported " + answered.saved.join(", "));
+      }
+      // Each refusal says which one and why: a set of twenty must not
+      // fail silently on the nineteenth.
+      answered.skipped.forEach(function (one) {
+        words.push("skipped " + (one.name || "(unnamed)") + " - " + one.why);
+      });
+      said.textContent = words.join("; ") || "nothing to import";
+      if (answered.saved.length) {
+        el("import-json").value = "";
+        drawTestcases();
+      }
+    });
+  }
+
+  el("import-file").addEventListener("change", function () {
+    var files = Array.prototype.slice.call(this.files || []);
+    var said = el("import-said");
+    if (!files.length) return;
+    // Several files, each possibly a whole suite, merged into one call so
+    // the report reads as one list rather than one per file.
+    var coming = [];
+    var left = files.length;
+    var bad = [];
+    files.forEach(function (file) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var body = JSON.parse(reader.result);
+          var list = body && body.testcases ? body.testcases
+            : (Object.prototype.toString.call(body) === "[object Array]"
+               ? body : [body]);
+          coming = coming.concat(list);
+        } catch (err) {
+          bad.push(file.name + ": " + err.message);
+        }
+        left -= 1;
+        if (left > 0) return;
+        if (!coming.length) {
+          said.textContent = bad.length
+            ? "Could not read: " + bad.join("; ")
+            : "Those files held no test cases.";
+          return;
+        }
+        sendImport({testcases: coming}, said).then(function () {
+          if (bad.length) {
+            said.textContent += "; could not read " + bad.join("; ");
+          }
+        });
+      };
+      reader.readAsText(file);
+    });
+    this.value = "";
+  });
+
+  el("do-import").addEventListener("click", function () {
+    var raw = (el("import-json").value || "").trim();
+    var said = el("import-said");
+    if (!raw) {
+      said.textContent = "Paste the JSON first.";
+      return;
+    }
+    var body;
+    try {
+      body = JSON.parse(raw);
+    } catch (err) {
+      // Name the fault. "Import failed" sends you reading the lab when
+      // the stray comma is in your clipboard.
+      said.textContent = "That is not valid JSON: " + err.message;
+      return;
+    }
+    sendImport(body, said);
+  });
+  el("back-to-testcases").addEventListener("click", function () {
+    showRunPane("setup");
+    el("batch-rail").hidden = true;
+    showView("testcases");
+    drawTestcases();
+  });
+
+  // Which of the two left-pane tenants is on screen. The graph and the
+  // screencast are the two things worth watching while a run goes, and they
+  // used to be stacked in one column -- so you saw one and scrolled for the
+  // other, with the setup form holding a whole column it no longer needed.
+  function showRunPane(name) {
+    // The form and the graph want different column widths, and the stylesheet
+    // cannot see which one is up.
+    el("view-run").setAttribute("data-pane", name);
+    el("pane-setup").hidden = name !== "setup";
+    el("pane-agent").hidden = name !== "agent";
+    document.querySelectorAll("[data-run-pane]").forEach(function (button) {
+      button.setAttribute(
+        "data-current",
+        button.getAttribute("data-run-pane") === name ? "yes" : "no"
+      );
+    });
+    // The wires are measured from laid-out boxes, and a hidden pane measures
+    // zero -- so a graph revealed after the last draw has none until this.
+    if (name === "agent") drawWires();
+  }
+
+  function showView(name) {
+    el("view-run").hidden = name !== "run";
+    el("view-results").hidden = name !== "results";
+    el("view-appconfig").hidden = name !== "appconfig";
+    el("view-testcases").hidden = name !== "testcases";
+    // The drill-down already means "inside this app". A global switcher
+    // visible inside a child editor is what lets a Save reassign the
+    // open test case's parent -- hide it there, on both header controls.
+    el("app-picker").hidden = name === "run";
+    el("open-appconfig").hidden = name === "run";
+    document.querySelectorAll("[data-view-button]").forEach(
+      function (button) {
+        button.setAttribute(
+          "data-current",
+          button.getAttribute("data-view-button") === name ? "yes" : "no"
+        );
+      }
+    );
+    if (name === "results") drawResults();
+    if (name === "testcases") drawTestcases();
+  }
+
+  function metOf(verdicts) {
+    var met = 0;
+    (verdicts || []).forEach(function (one) {
+      if (one.verdict === "MET") met += 1;
+    });
+    return met + "/" + (verdicts || []).length + " met";
+  }
+
+  function stamp(value) {
+    return String(value || "").slice(0, 16).replace("T", " ");
+  }
+
+  function batchMet(batch, runs) {
+    var met = 0;
+    var total = 0;
+    var unproven = 0;
+    var saw = false;
+    runs.forEach(function (one) {
+      if (one.batch_id !== batch.batch_id) return;
+      saw = true;
+      (one.verdicts || []).forEach(function (row) {
+        total += 1;
+        if (row.verdict === "MET") met += 1;
+        if (row.unproven) unproven += 1;
+      });
+    });
+    if (!saw) return batch.status || "";
+    var text = met + "/" + total + " met";
+    if (unproven) text += " · " + unproven + " unproven";
+    return text;
+  }
+
+  function resultItem(kind, title, when, score) {
+    var item = document.createElement("li");
+    item.className = "result-row";
+    var word = document.createElement("span");
+    word.textContent = kind;
+    var name = document.createElement("b");
+    name.textContent = title;
+    var clock = document.createElement("span");
+    clock.textContent = stamp(when);
+    var tally = document.createElement("i");
+    tally.textContent = score;
+    item.appendChild(word);
+    item.appendChild(name);
+    item.appendChild(clock);
+    item.appendChild(tally);
+    return item;
+  }
+
+  function openBatchRuns(batch) {
+    el("result-detail").hidden = false;
+    el("result-title").textContent = batch.label || "Batch";
+    setStatus(
+      "result-stop",
+      batch.status || "",
+      batch.status === "done" ? "done" : "stopped"
+    );
+    el("result-trace").textContent = "";
+    el("result-ui-md").textContent = "";
+    el("result-gate").textContent = "";
+    el("result-menu").textContent = "";
+    var list = el("result-verdicts");
+    list.textContent = "";
+    (batch.runs || []).forEach(function (row) {
+      var item = document.createElement("li");
+      item.className = "chip";
+      var said = document.createElement("b");
+      said.textContent = row.scenario || "";
+      item.appendChild(said);
+      if (row.run_id) {
+        item.setAttribute("role", "button");
+        item.setAttribute("tabindex", "0");
+        activateOn(item, function () { openRun(row.run_id); });
+      }
+      list.appendChild(item);
+    });
+    el("result-totals").textContent = "";
+    el("result-stills").textContent = "";
+    el("result-dropped-switches").hidden = true;
+  }
+
+  function drawResults() {
+    var runsReq = fetch("/results?limit=100").then(function (res) {
+      return res.ok ? res.json() : {results: []};
+    });
+    var batchesReq = fetch("/batches").then(function (res) {
+      return res.ok ? res.json() : {batches: []};
+    });
+    Promise.all([runsReq, batchesReq]).then(function (pair) {
+      var runs = pair[0].results || [];
+      var batches = pair[1].batches || [];
+      var mixed = [];
+      runs.forEach(function (one) {
+        if (one.batch_id) return;
+        mixed.push({
+          kind: "run",
+          when: String(one.finished || ""),
+          run: one
+        });
+      });
+      batches.forEach(function (one) {
+        mixed.push({
+          kind: "batch",
+          when: String(one.finished || one.started || ""),
+          batch: one
+        });
+      });
+      mixed.sort(function (left, right) {
+        if (left.when === right.when) return 0;
+        return left.when < right.when ? 1 : -1;
+      });
+      var list = el("result-rows");
+      list.textContent = "";
+      el("results-count").textContent = mixed.length + " results";
+      mixed.forEach(function (row) {
+        var item;
+        if (row.kind === "batch") {
+          item = resultItem(
+            "batch",
+            row.batch.label || "(batch)",
+            row.when,
+            batchMet(row.batch, runs)
+          );
+          item.setAttribute("data-result-batch", row.batch.batch_id);
+          item.setAttribute("role", "button");
+          item.setAttribute("tabindex", "0");
+          activateOn(item, function () { openBatchRuns(row.batch); });
+        } else {
+          item = resultItem(
+            "run",
+            row.run.scenario || "(unsaved)",
+            row.when,
+            metOf(row.run.verdicts)
+          );
+          item.setAttribute("data-result-row", row.run.run_id);
+          item.setAttribute("role", "button");
+          item.setAttribute("tabindex", "0");
+          activateOn(item, function () { openRun(row.run.run_id); });
+        }
+        list.appendChild(item);
+      });
+    });
+  }
+
+  var resultTicket = 0;
+
+  function openRun(runId) {
+    var ticket = ++resultTicket;
+    fetch("/results/" + runId).then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (one) {
+      if (ticket !== resultTicket) return;
+      if (!one) return;
+      el("result-detail").hidden = false;
+      el("result-title").textContent = one.scenario || "(unsaved)";
+      setStatus("result-stop", one.stop_reason || "",
+                one.stop_reason === "scenario_complete" ? "done"
+                : one.stop_reason === "unproven" ? "weak" : "stopped");
+      el("result-trace").textContent = "runs/" + runId + "/trace.zip";
+      // Which UI notes graded this run. The notes are read fresh
+      // every run, so without this a regression and an edit to the
+      // notes look identical a week later.
+      // What the sign-in cost, and which path it took. A run that
+      // spends 84s here before its first frame should say so.
+      // What the decider was offered and what it picked. A run with
+      // fill_ticks 0 could never have typed, whatever it chose; a
+      // high rung-4 count says the snapshot is resolving badly.
+      var t = one.totals || {};
+      var offered = t.offered || {};
+      var chose = t.chose || {};
+      var rungs = t.rungs || {};
+      var said = [];
+      if (t.ticks) {
+        said.push("fields offered on " + (t.fill_ticks || 0) +
+                  " of " + t.ticks + " ticks");
+      }
+      var picked = Object.keys(chose).map(function (op) {
+        return op + " " + chose[op];
+      });
+      if (picked.length) said.push("chose " + picked.join(", "));
+      var blind = Number(rungs["4"] || 0);
+      var acts = 0;
+      Object.keys(rungs).forEach(function (k) {
+        acts += Number(rungs[k] || 0);
+      });
+      if (acts) {
+        said.push(blind + " of " + acts +
+                  " acts resolved blind (rung 4)");
+      }
+      if (offered.click || offered.fill || offered.select) {
+        said.push("menu: " + (offered.click || 0) + " click, " +
+                  (offered.fill || 0) + " fill, " +
+                  (offered.select || 0) + " select");
+      }
+      var fl = t.fill_labels || [];
+      if (fl.length) said.push("fields: " + fl.join(", "));
+      var cl = t.clicked_labels || [];
+      if (cl.length) said.push("reached for: " + cl.join(", "));
+      if (t.truncated_ticks) {
+        said.push("MENU TRUNCATED on " + t.truncated_ticks +
+                  " ticks, up to " + t.omitted_actions +
+                  " controls dropped");
+      }
+      el("result-menu").textContent = said.join(" · ");
+      var gate = one.gate || {};
+      var who = gate.actors || [];
+      el("result-gate").textContent = who.length
+        ? "Sign-in " + Math.round((gate.total_ms || 0) / 100) / 10 +
+          "s · " + who.map(function (row) {
+            return row.actor + " " + row.path +
+              (row.steps ? " (" + row.steps + " agent steps)" : "") +
+              " · " + Math.round(row.ms / 100) / 10 + "s, of " +
+              "which " + Math.round(row.navigate_ms / 100) / 10 +
+              "s loading the page";
+          }).join("; ")
+        : "";
+      var notes = el("result-ui-md");
+      if (one.ui_md_sha256) {
+        notes.textContent = "UI notes " + one.ui_md_chars +
+          " chars · " + one.ui_md_sha256.slice(0, 12);
+      } else if (one.ui_md_chars === 0) {
+        notes.textContent = "No UI notes were set for this run.";
+      } else {
+        notes.textContent = "";
+      }
+      var dropped = one.dropped_switches || [];
+      var warning = el("result-dropped-switches");
+      if (dropped.length) {
+        warning.hidden = false;
+        warning.textContent = "Handoff skipped: " + dropped.join(", ") +
+          " never signed in, so switch_actor to " +
+          (dropped.length > 1 ? "them" : "it") + " was dropped before" +
+          " this ran. Treat this result with that in mind.";
+      } else {
+        warning.hidden = true;
+        warning.textContent = "";
+      }
+      var list = el("result-verdicts");
+      list.textContent = "";
+      (one.verdicts || []).forEach(function (row) {
+        var item = document.createElement("li");
+        item.className = "chip";
+        item.setAttribute("data-state",
+                          row.unproven ? "unproven"
+                          : (row.verdict === "MET" ? "met" : "unmet"));
+        var said = document.createElement("b");
+        said.textContent = row.description || row.id;
+        var word = document.createElement("i");
+        word.textContent = row.unproven ? "unproven"
+          : String(row.verdict || "").toLowerCase();
+        var why = document.createElement("span");
+        why.textContent = trim(row.detail || "", 90);
+        item.appendChild(said);
+        item.appendChild(word);
+        item.appendChild(why);
+        list.appendChild(item);
+      });
+      var totals = el("result-totals");
+      totals.textContent = "";
+      var spend = one.totals || {};
+      [["jev", spend.jev_calls], ["slm", spend.slm_calls],
+       ["ticks", spend.ticks], ["tokens", spend.tokens]].forEach(
+        function (pair) {
+          if (pair[1] == null) return;
+          var box = document.createElement("div");
+          var term = document.createElement("dt");
+          term.textContent = pair[0];
+          var value = document.createElement("dd");
+          value.textContent = pair[1];
+          box.appendChild(term);
+          box.appendChild(document.createTextNode(" "));
+          box.appendChild(value);
+          totals.appendChild(box);
+        }
+      );
+      fetch("/runs/" + runId + "/stills").then(function (res) {
+        return res.ok ? res.json() : {stills: []};
+      }).then(function (shots) {
+        if (ticket !== resultTicket) return;
+        var strip = el("result-stills");
+        strip.textContent = "";
+        shots.stills.forEach(function (name) {
+          var img = document.createElement("img");
+          img.src = "/runs/" + runId + "/stills/" + name;
+          img.alt = name;
+          strip.appendChild(img);
+        });
+      });
+    });
+  }
+
+  document.querySelectorAll("[data-run-pane]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      showRunPane(button.getAttribute("data-run-pane"));
+    });
+  });
+  document.querySelectorAll("[data-view-button]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      showView(button.getAttribute("data-view-button"));
+    });
+  });
+
+  function loadScenario(name) {
+    var ticket = ++scenarioTicket;
+    if (!name) {
+      // New: keep the form, clear the identity, let them name it.
+      el("config-name").value = "";
+      el("config-name").focus();
+      return;
+    }
+    fetch("/configs/" + encodeURIComponent(name)).then(function (res) {
+      if (ticket !== scenarioTicket) return;
+      if (!res.ok) {
+        showFeedError("Scenario " + name + " could not be loaded.");
+        return null;
+      }
+      return res.json();
+    }).then(function (spec) {
+      if (ticket !== scenarioTicket) return;
+      if (!spec) return;
+      fillForm(spec, name);
+      resetFeed();
+      var card = el("step-card");
+      card.querySelector(".step-where").textContent = "LOADED";
+      card.querySelector(".step-says").textContent =
+        'Scenario "' + name + '" is loaded. Credentials are never saved to ' +
+        "the file — they are remembered in this browser only.";
+      card.setAttribute("data-tone", "");
+      setStatus("run-status", "idle", "idle");
+    });
+  }
+
+  var save = el("save-config");
+  save.addEventListener("click", function () {
+    var name = (el("config-name").value || "").trim();
+    if (!/^[a-z0-9-]{1,40}$/.test(name)) {
+      showFeedError(
+        "Name the scenario first: lower-case letters, digits and hyphens."
+      );
+      el("config-name").focus();
+      return;
+    }
+    var loaded = readSpec();
+    if (loaded.error) {
+      showFeedError(loaded.error);
+      return;
+    }
+    fetch("/configs/" + encodeURIComponent(name), {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(loaded.spec)
+    }).then(function (res) {
+      if (!res.ok) {
+        showFeedError("Save was rejected.");
+        return;
+      }
+      var appName = (el("app-name").value || "").trim();
+      if (appName) rememberCreds(appName);
+      var card = el("step-card");
+      card.querySelector(".step-where").textContent = "SAVED";
+      card.querySelector(".step-says").textContent =
+        'Scenario "' + name + '" saved to configs/' + name + ".json.";
+      card.setAttribute("data-tone", "good");
+    });
+  });
+})();
+</script>
+<dialog id="signin">
+  <form id="signin-form" method="dialog">
+    <h2 id="signin-title">Sign in</h2>
+    <p class="hint" id="signin-says"></p>
+    <div id="signin-fields"></div>
+    <label class="tick">
+      <input id="signin-remember" type="checkbox"> Remember in this browser
+    </label>
+    <div class="actions">
+      <button id="signin-cancel" type="button" class="quiet">Cancel</button>
+      <button id="signin-go" type="submit">Run</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

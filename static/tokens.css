@@ -1,0 +1,69 @@
+:root {
+  --c-page:        #EEF1F6;
+  --c-card:        #F7F8FA;
+  --c-raised:      #E9EDF3;
+  --c-sunken:      #E2E6EE;
+  --c-ink:         #1A2030;
+  --c-ink-2:       #4A5F7A;
+  --c-rule:        #C9D0DB;
+  --c-rule-strong: #767F91;
+  --c-instrument:  #1F4F7A;
+  --c-reading:     #9C4A20;
+  --c-success:     #2F6B47;
+  --c-warning:     #8A5A0B;
+  --c-danger:      #A32E23;
+  --c-on-accent:   #F7F8FA;
+  --c-brand-panel: #161D2E;
+}
+
+:root[data-theme="dark"] {
+  --c-page:        #10151F;
+  --c-card:        #161D2E;
+  --c-raised:      #1E2637;
+  --c-sunken:      #0B0F17;
+  --c-ink:         #E2E6EF;
+  --c-ink-2:       #8FA3BC;
+  --c-rule:        #2A3348;
+  --c-rule-strong: #687695;
+  --c-instrument:  #8FB6DC;
+  --c-reading:     #D68A62;
+  --c-success:     #78C99A;
+  --c-warning:     #E0B252;
+  --c-danger:      #F09489;
+  --c-on-accent:   #10151F;
+  --c-brand-panel: #161D2E;
+}
+
+/* System preference drives the default; an explicit data-theme wins. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --c-page:        #10151F;
+    --c-card:        #161D2E;
+    --c-raised:      #1E2637;
+    --c-sunken:      #0B0F17;
+    --c-ink:         #E2E6EF;
+    --c-ink-2:       #8FA3BC;
+    --c-rule:        #2A3348;
+    --c-rule-strong: #687695;
+    --c-instrument:  #8FB6DC;
+    --c-reading:     #D68A62;
+    --c-success:     #78C99A;
+    --c-warning:     #E0B252;
+    --c-danger:      #F09489;
+    --c-on-accent:   #10151F;
+    --c-brand-panel: #161D2E;
+  }
+}
+
+:root {
+  --font-serif: "Newsreader", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+body {
+  margin: 0;
+  background: var(--c-page);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+}
